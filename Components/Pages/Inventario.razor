@@ -161,7 +161,7 @@
                             bool esBajaRotacion = prod.Activo && prod.DiasSinMovimiento >= 30;
 
                             <tr class="@(!prod.Activo ? "row-inactive" : "")">
-                                <!-- Producto -->
+                                <!-- Producto + Imagen -->
                                 <td>
                                     <div class="lk-prod-cell">
                                         @if (!string.IsNullOrWhiteSpace(prod.ImagenUrl))
@@ -451,6 +451,37 @@
                             <input type="text" class="lk-field-input" placeholder="Ej. Vidrio Templado iPad 10.9" @bind="productoEditando.Nombre" />
                         </div>
 
+                        <!-- Selector de Imagen del Producto -->
+                        <div class="span-2">
+                            <label class="lk-field-label">Imagen del Producto (Opcional)</label>
+                            <div class="lk-img-picker">
+                                <div class="lk-img-thumb">
+                                    @if (!string.IsNullOrWhiteSpace(productoEditando.ImagenUrl))
+                                    {
+                                        <img src="@productoEditando.ImagenUrl" alt="Vista previa" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-image"></i>
+                                    }
+                                </div>
+
+                                <label class="lk-btn-file">
+                                    <i class="bi bi-folder2-open"></i>
+                                    <span>Seleccionar archivo...</span>
+                                    <InputFile OnChange="SeleccionarImagenDemoAsync" accept=".jpg,.jpeg,.png,.webp" hidden />
+                                </label>
+
+                                @if (!string.IsNullOrWhiteSpace(productoEditando.ImagenUrl))
+                                {
+                                    <button type="button" class="lk-btn-clear-file" @onclick='() => productoEditando.ImagenUrl = ""'>
+                                        <i class="bi bi-trash3"></i>
+                                        <span>Quitar</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
                         <div>
                             <label class="lk-field-label">Stock Local 2003 (Local 1)</label>
                             <input type="number" min="0" class="lk-field-input" @bind="productoEditando.StockLocal1" />
@@ -698,6 +729,18 @@
         mostrarModalProducto = true;
     }
 
+    private async Task SeleccionarImagenDemoAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null || file.Size > 2 * 1024 * 1024) return;
+
+        var resized = await file.RequestImageFileAsync(file.ContentType, 350, 350);
+        using var stream = resized.OpenReadStream(2 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        productoEditando.ImagenUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+    }
+
     private async Task GuardarFichaProductoAsync()
     {
         if (string.IsNullOrWhiteSpace(productoEditando.Nombre)) return;
@@ -715,6 +758,7 @@
         mensajeFeedback = esNuevo
             ? $"Producto '{productoEditando.Nombre}' agregado al catálogo distribuido."
             : $"Ficha técnica de '{productoEditando.Nombre}' actualizada correctamente.";
+        await CargarDatosAsync();
     }
 
     private void CerrarModals()
