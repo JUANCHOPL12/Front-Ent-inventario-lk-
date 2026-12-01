@@ -11,7 +11,7 @@
     <div class="lk-bg-beams"></div>
 
     <div class="lk-login-content">
-        <!-- 1. LOGOTIPO VECTORIAL IDÉNTICO A LA TARJETA TECNOLOGÍA DIGITAL LK -->
+        <!-- 1. LOGOTIPO VECTORIAL TECNOLOGÍA DIGITAL LK -->
         <div class="lk-brand-header">
             <svg class="lk-logo-svg" viewBox="0 0 650 165" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tecnología Digital LK">
                 <defs>
@@ -31,7 +31,7 @@
                 </defs>
 
                 <g filter="url(#lkCardShadow)">
-                    <!-- TECNOLOGIA (Arriba) -->
+                    <!-- TECNOLOGIA -->
                     <text x="235" y="64"
                           text-anchor="middle"
                           font-family="'Russo One', sans-serif"
@@ -45,7 +45,7 @@
                         TECNOLOGIA
                     </text>
 
-                    <!-- DIGITAL (Abajo, más grande como en la tarjeta) -->
+                    <!-- DIGITAL -->
                     <text x="235" y="130"
                           text-anchor="middle"
                           font-family="'Russo One', sans-serif"
@@ -59,7 +59,7 @@
                         DIGITAL
                     </text>
 
-                    <!-- LK (Derecha, inclinada en rojo con contorno blanco grueso) -->
+                    <!-- LK -->
                     <g transform="translate(540, 128) skewX(-9)">
                         <text x="0" y="0"
                               text-anchor="middle"
@@ -92,67 +92,48 @@
                 </div>
             }
 
-            <div class="lk-form-group">
-                <label class="lk-label">Usuario</label>
-                <div class="lk-input-box">
-                    <i class="bi bi-person-fill"></i>
-                    <input type="text"
-                           class="lk-input"
-                           placeholder="Ej. admin, cajero1 o cajero2"
-                           @bind="usuarioInput"
-                           @bind:event="oninput" />
+            <form @onsubmit="IniciarSesionNormal" @onsubmit:preventDefault>
+                <div class="lk-form-group">
+                    <label class="lk-label">Usuario</label>
+                    <div class="lk-input-box">
+                        <i class="bi bi-person-fill"></i>
+                        <input type="text"
+                               class="lk-input"
+                               placeholder="Ingresa tu usuario"
+                               autocomplete="username"
+                               disabled="@cargando"
+                               @bind="usuarioInput"
+                               @bind:event="oninput" />
+                    </div>
                 </div>
-            </div>
 
-            <div class="lk-form-group">
-                <label class="lk-label">Contraseña</label>
-                <div class="lk-input-box">
-                    <i class="bi bi-lock-fill"></i>
-                    <input type="password"
-                           class="lk-input"
-                           placeholder="••••••••"
-                           @bind="claveInput"
-                           @bind:event="oninput" />
+                <div class="lk-form-group">
+                    <label class="lk-label">Contraseña</label>
+                    <div class="lk-input-box">
+                        <i class="bi bi-lock-fill"></i>
+                        <input type="password"
+                               class="lk-input"
+                               placeholder="••••••••"
+                               autocomplete="current-password"
+                               disabled="@cargando"
+                               @bind="claveInput"
+                               @bind:event="oninput" />
+                    </div>
                 </div>
-            </div>
 
-            <button type="button" class="lk-btn-primary" @onclick="IniciarSesionNormal">
-                <span>Iniciar Sesión</span>
-                <i class="bi bi-arrow-right"></i>
-            </button>
-        </div>
-
-        <!-- 3. ACCESO RÁPIDO DEMO (FASE 1) -->
-        <div class="lk-demo-box">
-            <div class="lk-demo-header">
-                <span class="lk-demo-dot"></span>
-                <span>ACCESO RÁPIDO DEMO (1 CLIC)</span>
-            </div>
-            <div class="lk-demo-buttons">
-                <button type="button" class="lk-demo-btn demo-admin" @onclick='() => EntrarDemo("admin", "1234", "/")'>
-                    <i class="bi bi-shield-lock-fill"></i>
-                    <div>
-                        <strong>Luz Karime</strong>
-                        <small>Administradora</small>
-                    </div>
+                <button type="submit" class="lk-btn-primary" disabled="@cargando">
+                    @if (cargando)
+                    {
+                        <span>Verificando...</span>
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    }
+                    else
+                    {
+                        <span>Iniciar Sesión</span>
+                        <i class="bi bi-arrow-right"></i>
+                    }
                 </button>
-
-                <button type="button" class="lk-demo-btn demo-sede" @onclick='() => EntrarDemo("cajero1", "1234", "/pos")'>
-                    <i class="bi bi-shop"></i>
-                    <div>
-                        <strong>Cajero Local 2003</strong>
-                        <small>Punto de Venta</small>
-                    </div>
-                </button>
-
-                <button type="button" class="lk-demo-btn demo-sede" @onclick='() => EntrarDemo("cajero2", "1234", "/pos")'>
-                    <i class="bi bi-shop-window"></i>
-                    <div>
-                        <strong>Cajero Local 2039</strong>
-                        <small>Punto de Venta</small>
-                    </div>
-                </button>
-            </div>
+            </form>
         </div>
     </div>
 </div>
@@ -161,33 +142,34 @@
     private string usuarioInput = "";
     private string claveInput = "";
     private string? mensajeError;
+    private bool cargando = false;
 
     private async Task IniciarSesionNormal()
     {
         mensajeError = null;
-        if (string.IsNullOrWhiteSpace(usuarioInput))
+
+        if (string.IsNullOrWhiteSpace(usuarioInput) || string.IsNullOrWhiteSpace(claveInput))
         {
-            mensajeError = "Por favor ingresa tu usuario.";
+            mensajeError = "Por favor ingresa tu usuario y contraseña.";
             return;
         }
 
-        var exito = await SessionService.LoginAsync(usuarioInput.Trim(), claveInput);
-        if (exito)
+        cargando = true;
+        try
         {
-            Nav.NavigateTo(SessionService.EsAdmin ? "/" : "/pos");
+            var exito = await SessionService.LoginAsync(usuarioInput.Trim(), claveInput);
+            if (exito)
+            {
+                Nav.NavigateTo(SessionService.EsAdmin ? "/" : "/pos");
+            }
+            else
+            {
+                mensajeError = "Credenciales incorrectas. Verifica tu usuario y contraseña.";
+            }
         }
-        else
+        finally
         {
-            mensajeError = "Usuario o contraseña incorrectos. Prueba con admin, cajero1 o cajero2.";
-        }
-    }
-
-    private async Task EntrarDemo(string user, string pass, string rutaDestino)
-    {
-        var exito = await SessionService.LoginAsync(user, pass);
-        if (exito)
-        {
-            Nav.NavigateTo(rutaDestino);
+            cargando = false;
         }
     }
 }
