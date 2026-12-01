@@ -512,7 +512,7 @@ else
         }
     }
 
-    private async Task GuardarUsuarioAsync()
+   private async Task GuardarUsuarioAsync()
     {
         errorModalUsuario = null;
 
@@ -522,13 +522,17 @@ else
             return;
         }
 
-        if (usuarioEditando.Id == 0 && string.IsNullOrWhiteSpace(claveTemporalInput))
+        if (usuarioEditando.Id == 0)
         {
-            errorModalUsuario = "Asigna una contraseña inicial para el nuevo usuario.";
-            return;
+            var clave = (claveTemporalInput ?? string.Empty).Trim();
+            if (clave.Length < 8)
+            {
+                errorModalUsuario = "La contraseña debe tener al menos 8 caracteres (ej. Cajero123*).";
+                return;
+            }
+            usuarioEditando.PasswordTemporal = clave;
         }
-
-        if (!string.IsNullOrWhiteSpace(claveTemporalInput))
+        else if (!string.IsNullOrWhiteSpace(claveTemporalInput))
         {
             usuarioEditando.PasswordTemporal = claveTemporalInput.Trim();
         }
@@ -544,13 +548,20 @@ else
             usuarioEditando.NombreSede = sedes.FirstOrDefault(s => s.Id == sedeUsuarioSeleccionada)?.Nombre ?? "Local Asignado";
         }
 
-        bool esNuevo = usuarioEditando.Id == 0;
-        await AdministracionService.GuardarUsuarioAsync(usuarioEditando);
-        mostrarModalUsuario = false;
-        mensajeFeedback = esNuevo
-            ? $"Usuario '{usuarioEditando.Username}' creado y vinculado a {usuarioEditando.NombreSede}."
-            : $"Permisos de '{usuarioEditando.NombreCompleto}' actualizados.";
-        await CargarDatosAsync();
+        try
+        {
+            bool esNuevo = usuarioEditando.Id == 0;
+            await AdministracionService.GuardarUsuarioAsync(usuarioEditando);
+            mostrarModalUsuario = false;
+            mensajeFeedback = esNuevo
+                ? $"Usuario '{usuarioEditando.Username}' creado y vinculado a {usuarioEditando.NombreSede}."
+                : $"Permisos de '{usuarioEditando.NombreCompleto}' actualizados.";
+            await CargarDatosAsync();
+        }
+        catch (Exception ex)
+        {
+            errorModalUsuario = ex.Message;
+        }
     }
 
     private async Task AlternarEstadoUsuarioAsync(UsuarioDto user)

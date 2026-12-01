@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using TecnologiaDigitalLK.Models;
 using TecnologiaDigitalLK.Services.Interfaces;
@@ -56,64 +58,68 @@ public class ApiUserSessionService : IUserSessionService
             var response = await _http.PostAsJsonAsync("api/Auth/Login", payload);
             var rawBody = await response.Content.ReadAsStringAsync();
 
-            Console.WriteLine($"[Login API] Status: {(int)response.StatusCode} | Body: {rawBody}");
-
             if (!response.IsSuccessStatusCode)
                 return false;
 
             var data = JsonSerializer.Deserialize<LoginResponseDto>(rawBody, _jsonOptions);
-            if (data is null)
+            if (data is null || string.IsNullOrWhiteSpace(data.Token))
                 return false;
 
-            if (!string.IsNullOrWhiteSpace(data.Token))
-            {
-                TokenJwt = data.Token;
-                _http.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", TokenJwt);
-            }
+            TokenJwt = data.Token;
+            _http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", TokenJwt);
 
-            // Si el login solo devolvió el Id y el Token, consultamos GET /api/Auth/{id}
-            if (string.IsNullOrWhiteSpace(data.Rol) && data.Id > 0)
+            // Extraemos los Claims directamente del payload del JWT
+            var claims = ExtraerClaimsDeJwt(TokenJwt);
+
+            var idStr = BuscarClaim(claims, "nameid", ClaimTypes.NameIdentifier, "sub", "id");
+            int.TryParse(idStr, out var userId);
+
+            var nombre = BuscarClaim(claims, "unique_name", ClaimTypes.Name, "nombre", "name") ?? username;
+            var rolJwt = BuscarClaim(claims, "role", ClaimTypes.Role, "rol") ?? string.Empty;
+            var sucursalIdStr = BuscarClaim(claims, "sucursalId", "SucursalId", "sedeId");
+            int? sucursalId = int.TryParse(sucursalIdStr, out var sid) ? sid : null;
+
+            // Si el JWT trae el Id pero le falta sucursal o nombre completo, consultamos GET /api/Auth/{id}
+            string? sucursalNombre = null;
+            if (userId > 0)
             {
-                var userResp = await _http.GetAsync($"api/Auth/{data.Id}");
+                var userResp = await _http.GetAsync($"api/Auth/{userId}");
                 if (userResp.IsSuccessStatusCode)
                 {
-                    var userData = await userResp.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
-                    if (userData is not null)
+                    var perfil = await userResp.Content.ReadFromJsonAsync<LoginResponseDto>(_jsonOptions);
+                    if (perfil is not null)
                     {
-                        data.Nombre = userData.Nombre;
-                        data.Username = userData.Username ?? username;
-                        data.Rol = userData.Rol;
-                        data.SucursalId = userData.SucursalId;
-                        data.SucursalNombre = userData.SucursalNombre;
+                        if (!string.IsNullOrWhiteSpace(perfil.Nombre)) nombre = perfil.Nombre;
+                        if (!string.IsNullOrWhiteSpace(perfil.Rol)) rolJwt = perfil.Rol;
+                        if (perfil.SucursalId.HasValue) sucursalId = perfil.SucursalId;
+                        sucursalNombre = perfil.SucursalNombre;
                     }
                 }
             }
 
-            var esAdmin = !string.IsNullOrWhiteSpace(data.Rol) &&
-                          (data.Rol.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
-                           data.Rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase));
+            var esAdmin = rolJwt.StartsWith("Admin", StringComparison.OrdinalIgnoreCase) ||
+                          rolJwt.Equals("Dueña", StringComparison.OrdinalIgnoreCase) ||
+                          rolJwt == "1";
 
-            int? sedeResuelta = data.SucursalId;
-            if (!esAdmin && sedeResuelta is null && !string.IsNullOrWhiteSpace(data.SucursalNombre))
+            if (!esAdmin && sucursalId is null && !string.IsNullOrWhiteSpace(sucursalNombre))
             {
-                if (data.SucursalNombre.Contains("2039") || data.SucursalNombre.Contains("2"))
-                    sedeResuelta = 2;
-                else
-                    sedeResuelta = 1;
+                sucursalId = sucursalNombre.Contains("2039") || sucursalNombre.Contains("2") ? 2 : 1;
             }
 
             UsuarioActual = new UsuarioDto
             {
-                Id = data.Id,
-                NombreCompleto = !string.IsNullOrWhiteSpace(data.Nombre) ? data.Nombre : username,
-                Username = data.Username ?? username,
+                Id = userId > 0 ? userId : 1,
+                NombreCompleto = nombre,
+                Username = username,
                 Rol = esAdmin ? RolUsuario.Admin : RolUsuario.Cajero,
-                SedeId = esAdmin ? null : sedeResuelta,
-                NombreSede = !string.IsNullOrWhiteSpace(data.SucursalNombre)
-                    ? data.SucursalNombre
-                    : (sedeResuelta == 1 ? "Local 2003" : sedeResuelta == 2 ? "Local 2039" : "Consolidado"),
-                Activo = data.Activo
+                SedeId = esAdmin ? null : sucursalId,
+                NombreSede = esAdmin
+                    ? "Consolidado"
+                    : (!string.IsNullOrWhiteSpace(sucursalNombre)
+                        ? sucursalNombre
+                        : (sucursalId == 2 ? "Local 2039" : "Local 2003")),
+                Activo = true
             };
 
             SedeFiltroId = UsuarioActual.SedeId;
@@ -146,4 +152,37 @@ public class ApiUserSessionService : IUserSessionService
     }
 
     private void NotifyStateChanged() => OnChange?.Invoke();
+
+    // Decodificador Base64Url nativo para leer el contenido del JWT sin librerías extra
+    private static Dictionary<string, string> ExtraerClaimsDeJwt(string jwt)
+    {
+        var resultado = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var partes = jwt.Split('.');
+        if (partes.Length < 2) return resultado;
+
+        var payload = partes[1].Replace('-', '+').Replace('_', '/');
+        switch (payload.Length % 4)
+        {
+            case 2: payload += "=="; break;
+            case 3: payload += "="; break;
+        }
+
+        var jsonBytes = Convert.FromBase64String(payload);
+        using var doc = JsonDocument.Parse(jsonBytes);
+        foreach (var prop in doc.RootElement.EnumerateObject())
+        {
+            resultado[prop.Name] = prop.Value.ToString();
+        }
+        return resultado;
+    }
+
+    private static string? BuscarClaim(Dictionary<string, string> claims, params string[] keys)
+    {
+        foreach (var k in keys)
+        {
+            if (claims.TryGetValue(k, out var val) && !string.IsNullOrWhiteSpace(val))
+                return val;
+        }
+        return null;
+    }
 }
