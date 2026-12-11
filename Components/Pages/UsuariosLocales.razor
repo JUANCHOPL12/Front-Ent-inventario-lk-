@@ -186,7 +186,7 @@ else
                                     }
                                 </td>
 
-                                <!-- Acciones -->
+                                <!-- Acciones (Solo Editar datos/sucursal y Suspender/Reactivar) -->
                                 <td class="text-center">
                                     <div class="lk-action-group">
                                         <button type="button"
@@ -194,13 +194,6 @@ else
                                                 title="Editar usuario y local asignado"
                                                 @onclick="() => AbrirModalEditarUsuario(user)">
                                             <i class="bi bi-pencil-fill"></i>
-                                        </button>
-
-                                        <button type="button"
-                                                class="lk-icon-btn btn-blue"
-                                                title="Restablecer contraseña"
-                                                @onclick="() => AbrirModalClave(user)">
-                                            <i class="bi bi-lock-fill"></i>
                                         </button>
 
                                         <button type="button"
@@ -274,7 +267,7 @@ else
                     <div class="lk-modal-header">
                         <div class="lk-modal-title">
                             <i class="bi bi-person-badge-fill"></i>
-                            <span>@(usuarioEditando.Id == 0 ? "Crear Nuevo Usuario" : "Editar Credenciales y Rol")</span>
+                            <span>@(usuarioEditando.Id == 0 ? "Crear Nuevo Usuario" : "Editar Usuario y Sucursal")</span>
                         </div>
                         <button type="button" class="lk-modal-close" @onclick="CerrarModals">
                             <i class="bi bi-x-lg"></i>
@@ -333,7 +326,7 @@ else
                                 <label class="lk-field-label">Contraseña Inicial</label>
                                 <input type="password"
                                        class="lk-field-input"
-                                       placeholder="••••••••"
+                                       placeholder="Mínimo 8 caracteres (ej. Cajero123*)"
                                        @bind="claveTemporalInput" />
                             </div>
                         }
@@ -343,48 +336,6 @@ else
                             <button type="button" class="lk-btn-save-red" @onclick="GuardarUsuarioAsync">
                                 <i class="bi bi-check-lg"></i>
                                 <span>Guardar Usuario</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
-
-        <!-- =========================================================
-             MODAL 3: CAMBIAR CONTRASEÑA DE USUARIO
-             ========================================================= -->
-        @if (mostrarModalClave && usuarioClaveTarget != null)
-        {
-            <div class="lk-modal-backdrop" @onclick="CerrarModals">
-                <div class="lk-modal-card" @onclick:stopPropagation="true">
-                    <div class="lk-modal-header">
-                        <div class="lk-modal-title">
-                            <i class="bi bi-key-fill"></i>
-                            <span>Actualizar Contraseña</span>
-                        </div>
-                        <button type="button" class="lk-modal-close" @onclick="CerrarModals">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-
-                    <div class="lk-modal-body">
-                        <p class="lk-clave-desc">
-                            Asignando nueva clave de acceso para <strong>@usuarioClaveTarget.NombreCompleto</strong> (<code>@usuarioClaveTarget.Username</code>):
-                        </p>
-
-                        <div>
-                            <label class="lk-field-label">Nueva Contraseña</label>
-                            <input type="password"
-                                   class="lk-field-input"
-                                   placeholder="Mínimo 4 caracteres"
-                                   @bind="nuevaClaveReset" />
-                        </div>
-
-                        <div class="lk-modal-footer">
-                            <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cancelar</button>
-                            <button type="button" class="lk-btn-save-blue" @onclick="ConfirmarCambioClaveAsync">
-                                <i class="bi bi-shield-check"></i>
-                                <span>Actualizar Clave</span>
                             </button>
                         </div>
                     </div>
@@ -410,11 +361,6 @@ else
     private string claveTemporalInput = "";
     private string? errorModalUsuario;
 
-    // Modal Contraseña
-    private bool mostrarModalClave;
-    private UsuarioDto? usuarioClaveTarget;
-    private string nuevaClaveReset = "";
-
     protected override async Task OnInitializedAsync()
     {
         SessionService.OnChange += RefrescarVista;
@@ -428,9 +374,16 @@ else
 
     private async Task CargarDatosAsync()
     {
-        sedes = await AdministracionService.ObtenerSedesAsync();
-        usuarios = await AdministracionService.ObtenerUsuariosAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            sedes = await AdministracionService.ObtenerSedesAsync();
+            usuarios = await AdministracionService.ObtenerUsuariosAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            mensajeFeedback = ex.Message;
+        }
     }
 
     private string ObtenerEtiquetaSedeUsuario(UsuarioDto user)
@@ -441,7 +394,7 @@ else
         var sede = sedes.FirstOrDefault(s => s.Id == user.SedeId);
         if (sede != null) return sede.Nombre;
 
-        return user.SedeId == 1 ? "Local 2003" : "Local 2039";
+        return user.SedeId == 2 ? "Local 2039" : "Local 2003";
     }
 
     // --- Gestión de Sedes ---
@@ -512,7 +465,7 @@ else
         }
     }
 
-   private async Task GuardarUsuarioAsync()
+    private async Task GuardarUsuarioAsync()
     {
         errorModalUsuario = null;
 
@@ -531,10 +484,6 @@ else
                 return;
             }
             usuarioEditando.PasswordTemporal = clave;
-        }
-        else if (!string.IsNullOrWhiteSpace(claveTemporalInput))
-        {
-            usuarioEditando.PasswordTemporal = claveTemporalInput.Trim();
         }
 
         if (usuarioEditando.Rol == RolUsuario.Admin)
@@ -555,7 +504,7 @@ else
             mostrarModalUsuario = false;
             mensajeFeedback = esNuevo
                 ? $"Usuario '{usuarioEditando.Username}' creado y vinculado a {usuarioEditando.NombreSede}."
-                : $"Permisos de '{usuarioEditando.NombreCompleto}' actualizados.";
+                : $"Datos de '{usuarioEditando.NombreCompleto}' actualizados en la base de datos.";
             await CargarDatosAsync();
         }
         catch (Exception ex)
@@ -566,39 +515,35 @@ else
 
     private async Task AlternarEstadoUsuarioAsync(UsuarioDto user)
     {
-        user.Activo = !user.Activo;
-        await AdministracionService.GuardarUsuarioAsync(user);
-        mensajeFeedback = user.Activo
-            ? $"Acceso reactivado para '{user.NombreCompleto}'."
-            : $"Acceso suspendido para '{user.NombreCompleto}'.";
-        await CargarDatosAsync();
-    }
+        try
+        {
+            bool nuevoEstado = !user.Activo;
 
-    // --- Modal Cambio de Clave ---
-    private void AbrirModalClave(UsuarioDto user)
-    {
-        usuarioClaveTarget = user;
-        nuevaClaveReset = "";
-        mostrarModalClave = true;
-    }
+            if (AdministracionService is TecnologiaDigitalLK.Services.Api.ApiAdministracionService apiAdmin)
+            {
+                await apiAdmin.CambiarEstadoUsuarioAsync(user.Id, nuevoEstado);
+            }
+            else
+            {
+                user.Activo = nuevoEstado;
+                await AdministracionService.GuardarUsuarioAsync(user);
+            }
 
-    private async Task ConfirmarCambioClaveAsync()
-    {
-        if (usuarioClaveTarget == null || string.IsNullOrWhiteSpace(nuevaClaveReset)) return;
-
-        usuarioClaveTarget.PasswordTemporal = nuevaClaveReset.Trim();
-        await AdministracionService.GuardarUsuarioAsync(usuarioClaveTarget);
-
-        mostrarModalClave = false;
-        mensajeFeedback = $"Contraseña actualizada correctamente para '{usuarioClaveTarget.Username}'.";
-        await CargarDatosAsync();
+            mensajeFeedback = nuevoEstado
+                ? $"Acceso reactivado para '{user.NombreCompleto}'."
+                : $"Acceso suspendido para '{user.NombreCompleto}'.";
+            await CargarDatosAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeFeedback = ex.Message;
+        }
     }
 
     private void CerrarModals()
     {
         mostrarModalSede = false;
         mostrarModalUsuario = false;
-        mostrarModalClave = false;
     }
 
     public void Dispose() => SessionService.OnChange -= RefrescarVista;
