@@ -27,7 +27,7 @@ builder.Services.AddScoped<IAdministracionService, ApiAdministracionService>();
 
 // 3. El resto de módulos siguen en Mock mientras los conectamos uno a uno
 builder.Services.AddSingleton<MockDataStore>();
-builder.Services.AddScoped<IInventarioService, MockInventarioService>();
+builder.Services.AddScoped<IInventarioService, ApiInventarioService>();
 builder.Services.AddScoped<IVentasService, MockVentasService>();
 builder.Services.AddScoped<ICierreCajaService, MockCierreCajaService>();
 

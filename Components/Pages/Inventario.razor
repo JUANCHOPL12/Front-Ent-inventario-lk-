@@ -1,6 +1,7 @@
 @page "/inventario"
 @implements IDisposable
 @using System.Globalization
+@using Microsoft.AspNetCore.Components.Forms
 @using TecnologiaDigitalLK.Models
 @using TecnologiaDigitalLK.Services.Interfaces
 @inject IInventarioService InventarioService
@@ -28,6 +29,10 @@
         @if (SessionService.EsAdmin)
         {
             <div class="lk-inv-actions">
+                <button type="button" class="lk-btn-blue" @onclick="AbrirModalCategorias">
+                    <i class="bi bi-tags-fill"></i>
+                    <span>Categorías (@categorias.Count(c => c.Activa))</span>
+                </button>
                 <button type="button" class="lk-btn-blue" @onclick="() => AbrirModalTraslado(null)">
                     <i class="bi bi-arrow-left-right"></i>
                     <span>Trasladar Stock</span>
@@ -40,7 +45,7 @@
         }
     </div>
 
-    <!-- NOTIFICACIÓN DE CONFIRMACIÓN -->
+    <!-- NOTIFICACIÓN DE CONFIRMACIÓN / ERROR -->
     @if (!string.IsNullOrEmpty(mensajeFeedback))
     {
         <div class="lk-toast @(esFeedbackError ? "toast-error" : "toast-success")">
@@ -115,12 +120,10 @@
                             Stock<br />Local 2039
                         </th>
                         <th class="text-center">Total</th>
-
                         @if (SessionService.EsAdmin)
                         {
                             <th class="text-center">Costo Base</th>
                         }
-
                         <th class="text-center">
                             Precio Detal
                             @if (SessionService.EsAdmin)
@@ -136,7 +139,6 @@
                             }
                         </th>
                         <th class="text-center">Estado</th>
-
                         @if (SessionService.EsAdmin)
                         {
                             <th class="text-center">Acciones</th>
@@ -305,7 +307,6 @@
             <span class="lk-page-summary">
                 Mostrando @ProductosPaginados.Count de @ProductosFiltrados.Count productos
             </span>
-
             @if (TotalPaginas > 1)
             {
                 <div class="lk-pagination">
@@ -365,7 +366,6 @@
                         <div class="lk-transfer-icon">
                             <i class="bi bi-box-seam-fill"></i>
                         </div>
-
                         <div>
                             <label class="lk-field-label">Origen</label>
                             <select class="lk-field-select" @bind="trasladoOrigenId" @bind:after="SincronizarDestino">
@@ -373,11 +373,9 @@
                                 <option value="2">Local 2039 (@(ProductoTrasladoActual?.StockLocal2 ?? 0) uds)</option>
                             </select>
                         </div>
-
                         <div class="lk-transfer-arrow">
                             <i class="bi bi-arrow-right"></i>
                         </div>
-
                         <div>
                             <label class="lk-field-label">Destino</label>
                             <select class="lk-field-select" @bind="trasladoDestinoId">
@@ -385,11 +383,10 @@
                                 <option value="2">Local 2039 (@(ProductoTrasladoActual?.StockLocal2 ?? 0) uds)</option>
                             </select>
                         </div>
-
                         <div>
                             <label class="lk-field-label">Cantidad</label>
                             <div class="lk-qty-box">
-                                <input type="number" min="1" max="@StockDisponibleOrigen" class="lk-qty-input" @bind="trasladoCantidad" />
+                                <input type="number" min="1" max="@Math.Max(1, StockDisponibleOrigen)" class="lk-qty-input" @bind="trasladoCantidad" />
                                 <span class="lk-qty-unit">uds</span>
                             </div>
                         </div>
@@ -403,9 +400,9 @@
                                @bind="trasladoObservacion" />
                     </div>
 
-                    <button type="button" class="lk-btn-confirm-transfer" @onclick="EjecutarTrasladoAsync">
+                    <button type="button" class="lk-btn-confirm-transfer" disabled="@guardandoOperacion" @onclick="EjecutarTrasladoAsync">
                         <i class="bi bi-check-lg"></i>
-                        <span>Confirmar Traslado</span>
+                        <span>@(guardandoOperacion ? "Registrando..." : "Confirmar Traslado")</span>
                     </button>
                 </div>
             </div>
@@ -430,14 +427,21 @@
                 </div>
 
                 <div class="lk-modal-body">
+                    @if (!string.IsNullOrEmpty(errorModalProducto))
+                    {
+                        <div class="lk-modal-alert">
+                            <i class="bi bi-exclamation-circle-fill"></i>
+                            <span>@errorModalProducto</span>
+                        </div>
+                    }
+
                     <div class="lk-prod-form-grid">
                         <div>
-                            <label class="lk-field-label">Código / SKU</label>
-                            <input type="text" class="lk-field-input" placeholder="Ej. LK-015" @bind="productoEditando.Codigo" />
+                            <label class="lk-field-label">Código / SKU (Generado por sistema)</label>
+                            <input type="text" class="lk-field-input" value="@(string.IsNullOrWhiteSpace(productoEditando.Codigo) ? "Automático" : productoEditando.Codigo)" disabled />
                         </div>
-
                         <div>
-                            <label class="lk-field-label">Categoría</label>
+                            <label class="lk-field-label">Categoría *</label>
                             <select class="lk-field-select" @bind="productoEditando.CategoriaId">
                                 @foreach (var cat in categorias.Where(c => c.Activa))
                                 {
@@ -447,13 +451,13 @@
                         </div>
 
                         <div class="span-2">
-                            <label class="lk-field-label">Nombre del Producto</label>
+                            <label class="lk-field-label">Nombre del Producto *</label>
                             <input type="text" class="lk-field-input" placeholder="Ej. Vidrio Templado iPad 10.9" @bind="productoEditando.Nombre" />
                         </div>
 
-                        <!-- Selector de Imagen del Producto -->
+                        <!-- Selector de Imagen del Producto (multipart/form-data) -->
                         <div class="span-2">
-                            <label class="lk-field-label">Imagen del Producto (Opcional)</label>
+                            <label class="lk-field-label">Imagen del Producto (Opcional, máx. 2 MB)</label>
                             <div class="lk-img-picker">
                                 <div class="lk-img-thumb">
                                     @if (!string.IsNullOrWhiteSpace(productoEditando.ImagenUrl))
@@ -465,16 +469,14 @@
                                         <i class="bi bi-image"></i>
                                     }
                                 </div>
-
                                 <label class="lk-btn-file">
                                     <i class="bi bi-folder2-open"></i>
-                                    <span>Seleccionar archivo...</span>
-                                    <InputFile OnChange="SeleccionarImagenDemoAsync" accept=".jpg,.jpeg,.png,.webp" hidden />
+                                    <span>@(string.IsNullOrWhiteSpace(imagenNombreArchivo) ? "Seleccionar archivo..." : imagenNombreArchivo)</span>
+                                    <InputFile OnChange="SeleccionarImagenProductoAsync" accept=".jpg,.jpeg,.png,.webp" hidden />
                                 </label>
-
                                 @if (!string.IsNullOrWhiteSpace(productoEditando.ImagenUrl))
                                 {
-                                    <button type="button" class="lk-btn-clear-file" @onclick='() => productoEditando.ImagenUrl = ""'>
+                                    <button type="button" class="lk-btn-clear-file" @onclick="LimpiarImagenSeleccionada">
                                         <i class="bi bi-trash3"></i>
                                         <span>Quitar</span>
                                     </button>
@@ -483,36 +485,33 @@
                         </div>
 
                         <div>
-                            <label class="lk-field-label">Stock Local 2003 (Local 1)</label>
-                            <input type="number" min="0" class="lk-field-input" @bind="productoEditando.StockLocal1" />
+                            <label class="lk-field-label">Stock Actual Local 2003</label>
+                            <input type="number" class="lk-field-input" value="@productoEditando.StockLocal1" disabled />
                         </div>
-
                         <div>
-                            <label class="lk-field-label">Stock Local 2039 (Local 2)</label>
-                            <input type="number" min="0" class="lk-field-input" @bind="productoEditando.StockLocal2" />
+                            <label class="lk-field-label">Stock Actual Local 2039</label>
+                            <input type="number" class="lk-field-input" value="@productoEditando.StockLocal2" disabled />
                         </div>
 
                         <div>
                             <label class="lk-field-label">Alerta Stock Mínimo</label>
                             <input type="number" min="1" class="lk-field-input" @bind="productoEditando.StockMinimo" />
                         </div>
-
                         <div>
-                            <label class="lk-field-label">Costo Adquisición ($)</label>
+                            <label class="lk-field-label">Costo Adquisición ($) *</label>
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.CostoAdquisicion" @bind:event="oninput" />
                         </div>
 
                         <div>
                             <label class="lk-field-label">
-                                Precio Detal ($)
+                                Precio Detal ($) *
                                 <span class="lk-margin-pill margin-detal">+@productoEditando.MargenDetalPorcentaje%</span>
                             </label>
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.PrecioDetal" @bind:event="oninput" />
                         </div>
-
                         <div>
                             <label class="lk-field-label">
-                                Precio Por Mayor ($)
+                                Precio Por Mayor ($) *
                                 <span class="lk-margin-pill margin-mayor">+@productoEditando.MargenMayorPorcentaje%</span>
                             </label>
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.PrecioPorMayor" @bind:event="oninput" />
@@ -521,10 +520,119 @@
 
                     <div class="lk-modal-footer-btns">
                         <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cancelar</button>
-                        <button type="button" class="lk-btn-save" @onclick="GuardarFichaProductoAsync">
+                        <button type="button" class="lk-btn-save" disabled="@guardandoOperacion" @onclick="GuardarFichaProductoAsync">
                             <i class="bi bi-check-lg"></i>
-                            <span>Guardar Producto</span>
+                            <span>@(guardandoOperacion ? "Guardando..." : "Guardar Producto")</span>
                         </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- =========================================================
+         MODAL 3: GESTIÓN DE CATEGORÍAS (CRUD + BORRADO LÓGICO)
+         ========================================================= -->
+    @if (mostrarModalCategorias && SessionService.EsAdmin)
+    {
+        <div class="lk-modal-backdrop" @onclick="CerrarModals">
+            <div class="lk-modal-card modal-wide" @onclick:stopPropagation="true">
+                <div class="lk-modal-header">
+                    <div class="lk-modal-title">
+                        <i class="bi bi-tags-fill"></i>
+                        <span>Categorías del Catálogo</span>
+                    </div>
+                    <button type="button" class="lk-modal-close" @onclick="CerrarModals">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="lk-modal-body">
+                    @if (!string.IsNullOrEmpty(errorModalCategoria))
+                    {
+                        <div class="lk-modal-alert">
+                            <i class="bi bi-exclamation-circle-fill"></i>
+                            <span>@errorModalCategoria</span>
+                        </div>
+                    }
+
+                    <!-- Formulario Crear / Editar Categoría -->
+                    <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
+                        <div style="flex:1;">
+                            <label class="lk-field-label">
+                                @(categoriaEditando.Id == 0 ? "Nueva Categoría" : $"Editando categoría #{categoriaEditando.Id}")
+                            </label>
+                            <input type="text"
+                                   class="lk-field-input"
+                                   placeholder="Ej. Cargadores y Cables, Audio, Protección..."
+                                   @bind="categoriaEditando.Nombre" />
+                        </div>
+                        @if (categoriaEditando.Id != 0)
+                        {
+                            <button type="button" class="lk-btn-cancel" @onclick="CancelarEdicionCategoria">
+                                Cancelar
+                            </button>
+                        }
+                        <button type="button" class="lk-btn-save" disabled="@guardandoOperacion" @onclick="GuardarCategoriaAsync">
+                            <i class="bi bi-check-lg"></i>
+                            <span>@(categoriaEditando.Id == 0 ? "Agregar" : "Actualizar")</span>
+                        </button>
+                    </div>
+
+                    <!-- Lista de Categorías existentes -->
+                    <div class="lk-table-responsive" style="max-height:300px; overflow-y:auto;">
+                        <table class="lk-table">
+                            <thead>
+                                <tr>
+                                    <th>Nombre de Categoría</th>
+                                    <th class="text-center">Estado</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!categorias.Any())
+                                {
+                                    <tr>
+                                        <td colspan="3" class="lk-empty-row">No hay categorías registradas aún.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var cat in categorias)
+                                    {
+                                        <tr class="@(!cat.Activa ? "row-inactive" : "")">
+                                            <td><strong>@cat.Nombre</strong></td>
+                                            <td class="text-center">
+                                                @if (cat.Activa)
+                                                {
+                                                    <span class="lk-state-pill state-active"><span class="dot"></span> Activa</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="lk-state-pill state-inactive"><span class="dot"></span> Inactiva</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="lk-row-actions">
+                                                    <button type="button"
+                                                            class="lk-act-btn act-blue"
+                                                            title="Renombrar categoría"
+                                                            @onclick="() => SeleccionarCategoriaEditar(cat)">
+                                                        <i class="bi bi-pencil-fill"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="lk-act-btn @(cat.Activa ? "act-red" : "act-green")"
+                                                            title="@(cat.Activa ? "Desactivar categoría" : "Reactivar categoría")"
+                                                            @onclick="() => AlternarEstadoCategoriaAsync(cat)">
+                                                        <i class="bi bi-power"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -548,6 +656,7 @@
     // Feedback
     private string? mensajeFeedback;
     private bool esFeedbackError;
+    private bool guardandoOperacion;
 
     // Modal Traslado
     private bool mostrarModalTraslado;
@@ -558,9 +667,18 @@
     private string trasladoObservacion = "";
     private string? errorModalTraslado;
 
-    // Modal Producto
+    // Modal Producto + Imagen binaria para multipart/form-data
     private bool mostrarModalProducto;
     private ProductoDto productoEditando = new();
+    private string? errorModalProducto;
+    private byte[]? imagenBytes;
+    private string? imagenNombreArchivo;
+    private string? imagenContentType;
+
+    // Modal Categorías
+    private bool mostrarModalCategorias;
+    private CategoriaDto categoriaEditando = new();
+    private string? errorModalCategoria;
 
     protected override async Task OnInitializedAsync()
     {
@@ -571,13 +689,20 @@
 
     private async Task CargarDatosAsync()
     {
-        productos = await InventarioService.ObtenerProductosAsync(incluirInactivos: true);
-        categorias = await InventarioService.ObtenerCategoriasAsync();
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            categorias = await InventarioService.ObtenerCategoriasAsync();
+            productos = await InventarioService.ObtenerProductosAsync(incluirInactivos: true);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            esFeedbackError = true;
+            mensajeFeedback = ex.Message;
+        }
     }
 
     private void AlCambiarInventario() => _ = CargarDatosAsync();
-
     private void RefrescarVista() => InvokeAsync(StateHasChanged);
 
     private string FormatearCop(decimal valor) =>
@@ -627,12 +752,93 @@
 
     private async Task AlternarEstadoProductoAsync(ProductoDto prod)
     {
-        bool nuevoEstado = !prod.Activo;
-        await InventarioService.CambiarEstadoProductoAsync(prod.Id, nuevoEstado);
-        esFeedbackError = false;
-        mensajeFeedback = nuevoEstado
-            ? $"Producto '{prod.Nombre}' reactivado en el catálogo."
-            : $"Producto '{prod.Nombre}' desactivado de forma segura (historial contable conservado).";
+        try
+        {
+            bool nuevoEstado = !prod.Activo;
+            await InventarioService.CambiarEstadoProductoAsync(prod.Id, nuevoEstado);
+            esFeedbackError = false;
+            mensajeFeedback = nuevoEstado
+                ? $"Producto '{prod.Nombre}' reactivado en el catálogo."
+                : $"Producto '{prod.Nombre}' desactivado de forma segura (historial contable conservado).";
+        }
+        catch (Exception ex)
+        {
+            esFeedbackError = true;
+            mensajeFeedback = ex.Message;
+        }
+    }
+
+    // --- Lógica Modal Categorías ---
+    private void AbrirModalCategorias()
+    {
+        errorModalCategoria = null;
+        categoriaEditando = new CategoriaDto { Activa = true };
+        mostrarModalCategorias = true;
+    }
+
+    private void SeleccionarCategoriaEditar(CategoriaDto cat)
+    {
+        errorModalCategoria = null;
+        categoriaEditando = new CategoriaDto
+        {
+            Id = cat.Id,
+            Nombre = cat.Nombre,
+            Activa = cat.Activa
+        };
+    }
+
+    private void CancelarEdicionCategoria()
+    {
+        errorModalCategoria = null;
+        categoriaEditando = new CategoriaDto { Activa = true };
+    }
+
+    private async Task GuardarCategoriaAsync()
+    {
+        errorModalCategoria = null;
+        if (string.IsNullOrWhiteSpace(categoriaEditando.Nombre))
+        {
+            errorModalCategoria = "Escribe el nombre de la categoría.";
+            return;
+        }
+
+        try
+        {
+            guardandoOperacion = true;
+            bool esNueva = categoriaEditando.Id == 0;
+            await InventarioService.GuardarCategoriaAsync(categoriaEditando);
+            esFeedbackError = false;
+            mensajeFeedback = esNueva
+                ? $"Categoría '{categoriaEditando.Nombre}' creada correctamente."
+                : $"Categoría actualizada a '{categoriaEditando.Nombre}'.";
+            categoriaEditando = new CategoriaDto { Activa = true };
+        }
+        catch (Exception ex)
+        {
+            errorModalCategoria = ex.Message;
+        }
+        finally
+        {
+            guardandoOperacion = false;
+        }
+    }
+
+    private async Task AlternarEstadoCategoriaAsync(CategoriaDto cat)
+    {
+        errorModalCategoria = null;
+        try
+        {
+            bool nuevoEstado = !cat.Activa;
+            await InventarioService.CambiarEstadoCategoriaAsync(cat.Id, nuevoEstado);
+            esFeedbackError = false;
+            mensajeFeedback = nuevoEstado
+                ? $"Categoría '{cat.Nombre}' reactivada."
+                : $"Categoría '{cat.Nombre}' desactivada.";
+        }
+        catch (Exception ex)
+        {
+            errorModalCategoria = ex.Message;
+        }
     }
 
     // --- Lógica Modal Traslados ---
@@ -673,31 +879,42 @@
     private async Task EjecutarTrasladoAsync()
     {
         errorModalTraslado = null;
-        var usuario = SessionService.UsuarioActual?.NombreCompleto ?? "Luz Karime";
-        var resultado = await InventarioService.RegistrarTrasladoAsync(
-            trasladoProductoId,
-            trasladoOrigenId,
-            trasladoDestinoId,
-            trasladoCantidad,
-            usuario,
-            trasladoObservacion);
+        guardandoOperacion = true;
+        try
+        {
+            var usuario = SessionService.UsuarioActual?.NombreCompleto ?? "Administradora";
+            var resultado = await InventarioService.RegistrarTrasladoAsync(
+                trasladoProductoId,
+                trasladoOrigenId,
+                trasladoDestinoId,
+                trasladoCantidad,
+                usuario,
+                trasladoObservacion);
 
-        if (resultado.Exito)
-        {
-            mostrarModalTraslado = false;
-            esFeedbackError = false;
-            mensajeFeedback = resultado.Mensaje;
+            if (resultado.Exito)
+            {
+                mostrarModalTraslado = false;
+                esFeedbackError = false;
+                mensajeFeedback = resultado.Mensaje;
+            }
+            else
+            {
+                errorModalTraslado = resultado.Mensaje;
+            }
         }
-        else
+        finally
         {
-            errorModalTraslado = resultado.Mensaje;
+            guardandoOperacion = false;
         }
     }
 
     // --- Lógica Modal Nuevo / Editar Producto ---
     private void AbrirModalNuevoProducto()
     {
-        int primeraCatId = categorias.FirstOrDefault(c => c.Activa)?.Id ?? 1;
+        errorModalProducto = null;
+        LimpiarImagenSeleccionada();
+
+        int primeraCatId = categorias.FirstOrDefault(c => c.Activa)?.Id ?? 0;
         productoEditando = new ProductoDto
         {
             CategoriaId = primeraCatId,
@@ -709,12 +926,21 @@
 
     private void AbrirModalEditarProducto(ProductoDto prod)
     {
+        errorModalProducto = null;
+        LimpiarImagenSeleccionada();
+
+        int catId = prod.CategoriaId;
+        if (catId == 0 && !string.IsNullOrWhiteSpace(prod.CategoriaNombre))
+        {
+            catId = categorias.FirstOrDefault(c => c.Nombre.Equals(prod.CategoriaNombre, StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
+        }
+
         productoEditando = new ProductoDto
         {
             Id = prod.Id,
             Codigo = prod.Codigo,
             Nombre = prod.Nombre,
-            CategoriaId = prod.CategoriaId,
+            CategoriaId = catId,
             CategoriaNombre = prod.CategoriaNombre,
             ImagenUrl = prod.ImagenUrl,
             StockLocal1 = prod.StockLocal1,
@@ -729,21 +955,57 @@
         mostrarModalProducto = true;
     }
 
-    private async Task SeleccionarImagenDemoAsync(InputFileChangeEventArgs e)
+    private async Task SeleccionarImagenProductoAsync(InputFileChangeEventArgs e)
     {
+        errorModalProducto = null;
         var file = e.File;
-        if (file is null || file.Size > 2 * 1024 * 1024) return;
+        if (file is null) return;
 
-        var resized = await file.RequestImageFileAsync(file.ContentType, 350, 350);
-        using var stream = resized.OpenReadStream(2 * 1024 * 1024);
+        if (file.Size > 2 * 1024 * 1024)
+        {
+            errorModalProducto = "La imagen no debe superar los 2 MB.";
+            return;
+        }
+
+        using var stream = file.OpenReadStream(2 * 1024 * 1024);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
-        productoEditando.ImagenUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+
+        imagenBytes = ms.ToArray();
+        imagenNombreArchivo = file.Name;
+        imagenContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType;
+        productoEditando.ImagenUrl = $"data:{imagenContentType};base64,{Convert.ToBase64String(imagenBytes)}";
+    }
+
+    private void LimpiarImagenSeleccionada()
+    {
+        imagenBytes = null;
+        imagenNombreArchivo = null;
+        imagenContentType = null;
+        productoEditando.ImagenUrl = "";
     }
 
     private async Task GuardarFichaProductoAsync()
     {
-        if (string.IsNullOrWhiteSpace(productoEditando.Nombre)) return;
+        errorModalProducto = null;
+
+        if (string.IsNullOrWhiteSpace(productoEditando.Nombre))
+        {
+            errorModalProducto = "El nombre del producto es obligatorio.";
+            return;
+        }
+
+        if (productoEditando.CategoriaId <= 0)
+        {
+            errorModalProducto = "Selecciona una categoría válida (si no hay ninguna, créala primero en el botón Categorías).";
+            return;
+        }
+
+        if (productoEditando.PrecioDetal <= 0 || productoEditando.PrecioPorMayor <= 0)
+        {
+            errorModalProducto = "Los precios al detal y al por mayor deben ser mayores a cero.";
+            return;
+        }
 
         var cat = categorias.FirstOrDefault(c => c.Id == productoEditando.CategoriaId);
         if (cat != null)
@@ -751,20 +1013,46 @@
             productoEditando.CategoriaNombre = cat.Nombre;
         }
 
-        bool esNuevo = productoEditando.Id == 0;
-        await InventarioService.GuardarProductoAsync(productoEditando);
-        mostrarModalProducto = false;
-        esFeedbackError = false;
-        mensajeFeedback = esNuevo
-            ? $"Producto '{productoEditando.Nombre}' agregado al catálogo distribuido."
-            : $"Ficha técnica de '{productoEditando.Nombre}' actualizada correctamente.";
-        await CargarDatosAsync();
+        try
+        {
+            guardandoOperacion = true;
+            bool esNuevo = productoEditando.Id == 0;
+
+            if (imagenBytes is not null && !string.IsNullOrWhiteSpace(imagenNombreArchivo))
+            {
+                using var imgStream = new MemoryStream(imagenBytes);
+                await InventarioService.GuardarProductoConImagenAsync(
+                    productoEditando,
+                    imgStream,
+                    imagenNombreArchivo,
+                    imagenContentType);
+            }
+            else
+            {
+                await InventarioService.GuardarProductoAsync(productoEditando);
+            }
+
+            mostrarModalProducto = false;
+            esFeedbackError = false;
+            mensajeFeedback = esNuevo
+                ? $"Producto '{productoEditando.Nombre}' agregado al catálogo."
+                : $"Ficha técnica de '{productoEditando.Nombre}' actualizada correctamente.";
+        }
+        catch (Exception ex)
+        {
+            errorModalProducto = ex.Message;
+        }
+        finally
+        {
+            guardandoOperacion = false;
+        }
     }
 
     private void CerrarModals()
     {
         mostrarModalTraslado = false;
         mostrarModalProducto = false;
+        mostrarModalCategorias = false;
     }
 
     public void Dispose()

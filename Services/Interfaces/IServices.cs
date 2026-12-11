@@ -24,7 +24,10 @@ public interface IInventarioService
     event Action? OnInventarioChanged;
     Task<List<ProductoDto>> ObtenerProductosAsync(bool incluirInactivos = true);
     Task<List<CategoriaDto>> ObtenerCategoriasAsync();
+    Task GuardarCategoriaAsync(CategoriaDto categoria);
+    Task CambiarEstadoCategoriaAsync(int categoriaId, bool activo);
     Task GuardarProductoAsync(ProductoDto producto);
+    Task GuardarProductoConImagenAsync(ProductoDto producto, Stream? imagenStream, string? nombreArchivo, string? contentType);
     Task CambiarEstadoProductoAsync(int productoId, bool activo); // Borrado lógico
     Task<(bool Exito, string Mensaje)> RegistrarTrasladoAsync(
         int productoId, int sedeOrigenId, int sedeDestinoId, int cantidad, string usuario, string observacion);

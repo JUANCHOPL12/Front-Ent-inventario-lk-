@@ -31,7 +31,6 @@ public class MockUserSessionService : IUserSessionService
         if (user == null) return Task.FromResult(false);
 
         UsuarioActual = user;
-        // Si es Admin arranca viendo el consolidado (null); si es Cajero queda fijo en su local
         SedeFiltroId = user.Rol == RolUsuario.Admin ? null : user.SedeId;
         OnChange?.Invoke();
         return Task.FromResult(true);
@@ -51,7 +50,7 @@ public class MockUserSessionService : IUserSessionService
 
     public void CambiarFiltroSedeAdmin(int? sedeId)
     {
-        if (!EsAdmin) return; // Solo la dueña puede cambiar entre sedes
+        if (!EsAdmin) return;
         SedeFiltroId = sedeId;
         OnChange?.Invoke();
     }
@@ -81,6 +80,33 @@ public class MockInventarioService : IInventarioService
 
     public Task<List<CategoriaDto>> ObtenerCategoriasAsync() =>
         Task.FromResult(_store.Categorias.Where(c => c.Activa).ToList());
+
+    public Task GuardarCategoriaAsync(CategoriaDto categoria)
+    {
+        if (categoria.Id == 0)
+        {
+            categoria.Id = _store.Categorias.Any() ? _store.Categorias.Max(c => c.Id) + 1 : 1;
+            _store.Categorias.Add(categoria);
+        }
+        else
+        {
+            var ex = _store.Categorias.FirstOrDefault(c => c.Id == categoria.Id);
+            if (ex != null) ex.Nombre = categoria.Nombre;
+        }
+        OnInventarioChanged?.Invoke();
+        return Task.CompletedTask;
+    }
+
+    public Task CambiarEstadoCategoriaAsync(int categoriaId, bool activo)
+    {
+        var cat = _store.Categorias.FirstOrDefault(c => c.Id == categoriaId);
+        if (cat != null)
+        {
+            cat.Activa = activo;
+            OnInventarioChanged?.Invoke();
+        }
+        return Task.CompletedTask;
+    }
 
     public Task GuardarProductoAsync(ProductoDto producto)
     {
@@ -115,12 +141,15 @@ public class MockInventarioService : IInventarioService
         return Task.CompletedTask;
     }
 
+    public Task GuardarProductoConImagenAsync(ProductoDto producto, Stream? imagenStream, string? nombreArchivo, string? contentType)
+        => GuardarProductoAsync(producto);
+
     public Task CambiarEstadoProductoAsync(int productoId, bool activo)
     {
         var prod = _store.Productos.FirstOrDefault(p => p.Id == productoId);
         if (prod != null)
         {
-            prod.Activo = activo; // Borrado lógico: no borra historial
+            prod.Activo = activo;
             OnInventarioChanged?.Invoke();
         }
         return Task.CompletedTask;
@@ -142,7 +171,6 @@ public class MockInventarioService : IInventarioService
         if (disponible < cantidad)
             return Task.FromResult((false, $"Stock insuficiente en origen (Disponible: {disponible} und.)."));
 
-        // Mueve stock de un local a otro sin tocar reportes de ventas
         if (sedeOrigenId == 1) { prod.StockLocal1 -= cantidad; prod.StockLocal2 += cantidad; }
         else { prod.StockLocal2 -= cantidad; prod.StockLocal1 += cantidad; }
 
@@ -181,11 +209,9 @@ public class MockVentasService : IVentasService
         if (!nuevaVenta.Detalles.Any())
             return Task.FromResult<(bool, string, VentaDto?)>((false, "El carrito está vacío.", null));
 
-        // Regla crítica: impide vender por debajo del costo de adquisición
         if (nuevaVenta.Detalles.Any(d => d.EsDebajoDelCosto))
             return Task.FromResult<(bool, string, VentaDto?)>((false, "Bloqueado: Hay productos con precio inferior al costo de adquisición.", null));
 
-        // Verifica que haya stock en el local donde se está cobrando
         foreach (var item in nuevaVenta.Detalles)
         {
             var prod = _store.Productos.First(p => p.Id == item.ProductoId);
@@ -194,7 +220,6 @@ public class MockVentasService : IVentasService
                 return Task.FromResult<(bool, string, VentaDto?)>((false, $"Stock insuficiente para {prod.Nombre}.", null));
         }
 
-        // Descuenta en tiempo real el inventario de ese local
         foreach (var item in nuevaVenta.Detalles)
         {
             var prod = _store.Productos.First(p => p.Id == item.ProductoId);
