@@ -162,3 +162,34 @@ public class GastoOperativoDto
     public decimal Monto { get; set; }
     public string RegistradoPor { get; set; } = string.Empty;
 }
+
+public class CompraRegistroDto
+{
+    public string NumeroFactura { get; set; } = string.Empty;
+    public string Proveedor { get; set; } = string.Empty;
+    public string Observaciones { get; set; } = string.Empty;
+    public int SucursalId { get; set; } = 1; // 1 = Local 2003 | 2 = Local 2039
+    public List<CompraDetalleItemDto> Detalles { get; set; } = new();
+}
+
+public class CompraDetalleItemDto
+{
+    public int ProductoId { get; set; }
+    public string ProductoNombre { get; set; } = string.Empty;
+    public int Cantidad { get; set; } = 1;
+    public decimal CostoUnitario { get; set; }
+    public decimal Subtotal => Cantidad * CostoUnitario;
+}
+
+public class CompraResumenDto
+{
+    public int Id { get; set; }
+    public DateTime FechaCompra { get; set; }
+    public string NumeroFactura { get; set; } = string.Empty;
+    public string Proveedor { get; set; } = string.Empty;
+    public decimal TotalCompra { get; set; }
+    public string Observaciones { get; set; } = string.Empty;
+    public bool Activo { get; set; } = true;
+    public string SucursalNombre { get; set; } = string.Empty;
+    public string UsuarioNombre { get; set; } = string.Empty;
+}

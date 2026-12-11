@@ -63,7 +63,7 @@ public class MockUserSessionService : IUserSessionService
     }
 }
 
-// 2. SERVICIO DE INVENTARIO, MULTI-PRECIO Y TRASLADOS ENTRE LOCALES
+// 2. SERVICIO DE INVENTARIO, MULTI-PRECIO, COMPRAS Y TRASLADOS ENTRE LOCALES
 public class MockInventarioService : IInventarioService
 {
     private readonly MockDataStore _store;
@@ -195,6 +195,27 @@ public class MockInventarioService : IInventarioService
 
     public Task<List<TrasladoDto>> ObtenerHistorialTrasladosAsync() =>
         Task.FromResult(_store.Traslados.OrderByDescending(t => t.Fecha).ToList());
+
+    public Task<(bool Exito, string Mensaje)> RegistrarCompraAsync(CompraRegistroDto compra)
+    {
+        foreach (var det in compra.Detalles)
+        {
+            var prod = _store.Productos.FirstOrDefault(p => p.Id == det.ProductoId);
+            if (prod != null)
+            {
+                if (compra.SucursalId == 2) prod.StockLocal2 += det.Cantidad;
+                else prod.StockLocal1 += det.Cantidad;
+            }
+        }
+        OnInventarioChanged?.Invoke();
+        return Task.FromResult((true, "Compra simulada registrada."));
+    }
+
+    public Task<List<CompraResumenDto>> ObtenerComprasAsync(int? sucursalId = null)
+        => Task.FromResult(new List<CompraResumenDto>());
+
+    public Task<(bool Exito, string Mensaje)> AnularCompraAsync(int compraId)
+        => Task.FromResult((true, "Compra anulada."));
 }
 
 // 3. SERVICIO DE PUNTO DE VENTA (POS) CON VALIDACIÓN DE COSTO MÍNIMO

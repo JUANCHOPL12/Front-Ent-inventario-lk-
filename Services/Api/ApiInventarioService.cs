@@ -90,90 +90,90 @@ public class ApiInventarioService : IInventarioService
     // =========================================================================
     // 2. PRODUCTOS E INVENTARIO POR SUCURSAL -> /api/Producto
     // =========================================================================
-   public async Task<List<ProductoDto>> ObtenerProductosAsync(bool incluirInactivos = true)
-{
-    AdjuntarToken();
-
-    var categoriasTask = ObtenerCategoriasAsync();
-    var activosTask = _http.GetAsync("api/Producto?Activo=true");
-    var inactivosTask = incluirInactivos
-        ? _http.GetAsync("api/Producto?Activo=false")
-        : Task.FromResult<HttpResponseMessage?>(null);
-
-    await Task.WhenAll(categoriasTask, activosTask, inactivosTask);
-
-    var categorias = await categoriasTask;
-    var respActivos = await activosTask;
-    var rawActivos = await respActivos.Content.ReadAsStringAsync();
-
-    if (!respActivos.IsSuccessStatusCode)
-        throw new Exception($"Error {(int)respActivos.StatusCode} al consultar productos: {rawActivos}");
-
-    var listaActivos = JsonSerializer.Deserialize<List<ProductoApiDto>>(rawActivos, _jsonOptions) ?? new();
-    var resultado = listaActivos.Select(p => MapearProducto(p, categorias, true)).ToList();
-
-    if (incluirInactivos && await inactivosTask is { } respInactivos && respInactivos.IsSuccessStatusCode)
+    public async Task<List<ProductoDto>> ObtenerProductosAsync(bool incluirInactivos = true)
     {
-        var rawInactivos = await respInactivos.Content.ReadAsStringAsync();
-        var listaInactivos = JsonSerializer.Deserialize<List<ProductoApiDto>>(rawInactivos, _jsonOptions) ?? new();
-        var idsActivos = resultado.Select(x => x.Id).ToHashSet();
+        AdjuntarToken();
 
-        resultado.AddRange(listaInactivos
-            .Where(p => !idsActivos.Contains(p.Id))
-            .Select(p => MapearProducto(p, categorias, false)));
+        var categoriasTask = ObtenerCategoriasAsync();
+        var activosTask = _http.GetAsync("api/Producto?Activo=true");
+        var inactivosTask = incluirInactivos
+            ? _http.GetAsync("api/Producto?Activo=false")
+            : Task.FromResult<HttpResponseMessage?>(null);
+
+        await Task.WhenAll(categoriasTask, activosTask, inactivosTask);
+
+        var categorias = await categoriasTask;
+        var respActivos = await activosTask;
+        var rawActivos = await respActivos.Content.ReadAsStringAsync();
+
+        if (!respActivos.IsSuccessStatusCode)
+            throw new Exception($"Error {(int)respActivos.StatusCode} al consultar productos: {rawActivos}");
+
+        var listaActivos = JsonSerializer.Deserialize<List<ProductoApiDto>>(rawActivos, _jsonOptions) ?? new();
+        var resultado = listaActivos.Select(p => MapearProducto(p, categorias, true)).ToList();
+
+        if (incluirInactivos && await inactivosTask is { } respInactivos && respInactivos.IsSuccessStatusCode)
+        {
+            var rawInactivos = await respInactivos.Content.ReadAsStringAsync();
+            var listaInactivos = JsonSerializer.Deserialize<List<ProductoApiDto>>(rawInactivos, _jsonOptions) ?? new();
+            var idsActivos = resultado.Select(x => x.Id).ToHashSet();
+
+            resultado.AddRange(listaInactivos
+                .Where(p => !idsActivos.Contains(p.Id))
+                .Select(p => MapearProducto(p, categorias, false)));
+        }
+
+        return resultado;
     }
 
-    return resultado;
-}
-
-private ProductoDto MapearProducto(ProductoApiDto p, List<CategoriaDto> categorias, bool estadoActivo)
-{
-    var catMatch = categorias.FirstOrDefault(c =>
-        string.Equals(c.Nombre?.Trim(), p.CategoriaNombre?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    int stockLocal1 = 0;
-    int stockLocal2 = 0;
-
-    if (p.Stocks is not null)
+    private ProductoDto MapearProducto(ProductoApiDto p, List<CategoriaDto> categorias, bool estadoActivo)
     {
-        foreach (var st in p.Stocks)
+        var catMatch = categorias.FirstOrDefault(c =>
+            string.Equals(c.Nombre?.Trim(), p.CategoriaNombre?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        int stockLocal1 = 0;
+        int stockLocal2 = 0;
+
+        if (p.Stocks is not null)
         {
-            if (st.SucursalId == 2 ||
-                (!string.IsNullOrWhiteSpace(st.SucursalNombre) && st.SucursalNombre.Contains("2039")))
+            foreach (var st in p.Stocks)
             {
-                stockLocal2 += st.CantidadActual;
-            }
-            else
-            {
-                stockLocal1 += st.CantidadActual;
+                if (st.SucursalId == 2 ||
+                    (!string.IsNullOrWhiteSpace(st.SucursalNombre) && st.SucursalNombre.Contains("2039")))
+                {
+                    stockLocal2 += st.CantidadActual;
+                }
+                else
+                {
+                    stockLocal1 += st.CantidadActual;
+                }
             }
         }
-    }
 
-    string imagenCompleta = string.Empty;
-    if (!string.IsNullOrWhiteSpace(p.ImagenRuta))
-    {
-        imagenCompleta = p.ImagenRuta.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? p.ImagenRuta
-            : $"{_http.BaseAddress?.ToString().TrimEnd('/')}/{p.ImagenRuta.TrimStart('/')}";
-    }
+        string imagenCompleta = string.Empty;
+        if (!string.IsNullOrWhiteSpace(p.ImagenRuta))
+        {
+            imagenCompleta = p.ImagenRuta.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? p.ImagenRuta
+                : $"{_http.BaseAddress?.ToString().TrimEnd('/')}/{p.ImagenRuta.TrimStart('/')}";
+        }
 
-    return new ProductoDto
-    {
-        Id = p.Id,
-        Codigo = string.IsNullOrWhiteSpace(p.Codigo) ? $"PRD-{p.Id:D4}" : p.Codigo,
-        Nombre = p.Nombre,
-        CategoriaId = catMatch?.Id ?? 0,
-        CategoriaNombre = p.CategoriaNombre ?? "Sin categoría",
-        ImagenUrl = imagenCompleta,
-        StockLocal1 = stockLocal1,
-        StockLocal2 = stockLocal2,
-        CostoAdquisicion = p.CostoAdquisicion,
-        PrecioDetal = p.PrecioDetal,
-        PrecioPorMayor = p.PrecioMayor,
-        Activo = p.Activo ?? estadoActivo
-    };
-}
+        return new ProductoDto
+        {
+            Id = p.Id,
+            Codigo = string.IsNullOrWhiteSpace(p.Codigo) ? $"PRD-{p.Id:D4}" : p.Codigo,
+            Nombre = p.Nombre,
+            CategoriaId = catMatch?.Id ?? 0,
+            CategoriaNombre = p.CategoriaNombre ?? "Sin categoría",
+            ImagenUrl = imagenCompleta,
+            StockLocal1 = stockLocal1,
+            StockLocal2 = stockLocal2,
+            CostoAdquisicion = p.CostoAdquisicion,
+            PrecioDetal = p.PrecioDetal,
+            PrecioPorMayor = p.PrecioMayor,
+            Activo = p.Activo ?? estadoActivo
+        };
+    }
 
     public Task GuardarProductoAsync(ProductoDto producto)
         => GuardarProductoConImagenAsync(producto, null, null, null);
@@ -254,11 +254,7 @@ private ProductoDto MapearProducto(ProductoApiDto p, List<CategoriaDto> categori
                     : observacion.Trim(),
                 detalles = new[]
                 {
-                    new
-                    {
-                        productoId,
-                        cantidad
-                    }
+                    new { productoId, cantidad }
                 }
             };
 
@@ -311,25 +307,107 @@ private ProductoDto MapearProducto(ProductoApiDto p, List<CategoriaDto> categori
                     });
                 }
             }
-            else
-            {
-                resultado.Add(new TrasladoDto
-                {
-                    Id = t.Id,
-                    Fecha = t.FechaHora,
-                    SedeOrigenNombre = t.SucursalOrigenNombre ?? "Local 2003",
-                    SedeDestinoNombre = t.SucursalDestinoNombre ?? "Local 2039",
-                    UsuarioResponsable = t.UsuarioNombre ?? "Sistema",
-                    Observacion = t.Observacion ?? string.Empty
-                });
-            }
         }
 
         return resultado;
     }
 
     // =========================================================================
-    // DTOs internos para deserializar la respuesta exacta de Swagger
+    // 4. COMPRAS / INGRESO DE STOCK POR LOCAL -> /api/Compras
+    // =========================================================================
+    public async Task<(bool Exito, string Mensaje)> RegistrarCompraAsync(CompraRegistroDto compra)
+    {
+        if (compra.Detalles is null || !compra.Detalles.Any())
+            return (false, "Agrega al menos un producto con cantidad mayor a cero.");
+
+        try
+        {
+            AdjuntarToken();
+
+            var payload = new
+            {
+                numeroFactura = string.IsNullOrWhiteSpace(compra.NumeroFactura)
+                    ? $"ING-{DateTime.Now:yyyyMMddHHmm}"
+                    : compra.NumeroFactura.Trim(),
+                proveedor = string.IsNullOrWhiteSpace(compra.Proveedor)
+                    ? "Proveedor General"
+                    : compra.Proveedor.Trim(),
+                observaciones = string.IsNullOrWhiteSpace(compra.Observaciones)
+                    ? "Ingreso de inventario a sucursal"
+                    : compra.Observaciones.Trim(),
+                sucursalId = compra.SucursalId,
+                detalles = compra.Detalles.Select(d => new
+                {
+                    productoId = d.ProductoId,
+                    cantidad = d.Cantidad,
+                    costoUnitario = d.CostoUnitario
+                }).ToList()
+            };
+
+            var response = await _http.PostAsJsonAsync("api/Compras", payload);
+            var body = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+                return (false, $"Error {(int)response.StatusCode} al registrar ingreso/compra: {body}");
+
+            NotificarCambio();
+            string nombreLocal = compra.SucursalId == 2 ? "Local 2039" : "Local 2003";
+            return (true, $"Ingreso registrado y stock sumado en {nombreLocal}.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public async Task<List<CompraResumenDto>> ObtenerComprasAsync(int? sucursalId = null)
+    {
+        AdjuntarToken();
+        var url = sucursalId.HasValue ? $"api/Compras?SucursalId={sucursalId.Value}" : "api/Compras";
+        var response = await _http.GetAsync(url);
+        var rawJson = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new Exception($"Error {(int)response.StatusCode} al consultar compras: {rawJson}");
+
+        var lista = JsonSerializer.Deserialize<List<CompraApiDto>>(rawJson, _jsonOptions) ?? new();
+
+        return lista.Select(c => new CompraResumenDto
+        {
+            Id = c.Id,
+            FechaCompra = c.FechaCompra,
+            NumeroFactura = c.NumeroFactura ?? $"#{c.Id}",
+            Proveedor = c.Proveedor ?? "Sin proveedor",
+            TotalCompra = c.TotalCompra,
+            Observaciones = c.Observaciones ?? string.Empty,
+            Activo = c.Activo,
+            SucursalNombre = c.SucursalNombre ?? "Local 2003",
+            UsuarioNombre = c.UsuarioNombre ?? "Sistema"
+        }).OrderByDescending(c => c.FechaCompra).ToList();
+    }
+
+    public async Task<(bool Exito, string Mensaje)> AnularCompraAsync(int compraId)
+    {
+        try
+        {
+            AdjuntarToken();
+            var response = await _http.SendAsync(new HttpRequestMessage(HttpMethod.Patch, $"api/Compras/{compraId}/anular"));
+            var body = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+                return (false, $"Error {(int)response.StatusCode} al anular compra: {body}");
+
+            NotificarCambio();
+            return (true, "Ingreso anulado y stock revertido correctamente.");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    // =========================================================================
+    // DTOs internos para deserializar Swagger
     // =========================================================================
     private sealed class CategoriaApiDto
     {
@@ -376,5 +454,18 @@ private ProductoDto MapearProducto(ProductoApiDto p, List<CategoriaDto> categori
         public int ProductoId { get; set; }
         public string? ProductoNombre { get; set; }
         public int Cantidad { get; set; }
+    }
+
+    private sealed class CompraApiDto
+    {
+        public int Id { get; set; }
+        public DateTime FechaCompra { get; set; }
+        public string? NumeroFactura { get; set; }
+        public string? Proveedor { get; set; }
+        public decimal TotalCompra { get; set; }
+        public string? Observaciones { get; set; }
+        public bool Activo { get; set; } = true;
+        public string? SucursalNombre { get; set; }
+        public string? UsuarioNombre { get; set; }
     }
 }

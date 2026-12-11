@@ -33,6 +33,10 @@
                     <i class="bi bi-tags-fill"></i>
                     <span>Categorías (@categorias.Count(c => c.Activa))</span>
                 </button>
+                <button type="button" class="lk-btn-blue" style="background:#059669;" @onclick="() => AbrirModalCompraAsync(null)">
+                    <i class="bi bi-box-arrow-in-down"></i>
+                    <span>Ingresar Stock (Compra)</span>
+                </button>
                 <button type="button" class="lk-btn-blue" @onclick="() => AbrirModalTraslado(null)">
                     <i class="bi bi-arrow-left-right"></i>
                     <span>Trasladar Stock</span>
@@ -168,7 +172,7 @@
                                     <div class="lk-prod-cell">
                                         @if (!string.IsNullOrWhiteSpace(prod.ImagenUrl))
                                         {
-                                            <img src="@prod.ImagenUrl" alt="@prod.Nombre" class="lk-prod-img" />
+                                            <img src="@prod.ImagenUrl" alt="@prod.Nombre" class="lk-prod-img" style="width:42px;height:42px;max-width:42px;max-height:42px;object-fit:cover;border-radius:8px;" />
                                         }
                                         else
                                         {
@@ -274,6 +278,13 @@
                                     <td class="text-center">
                                         <div class="lk-row-actions">
                                             <button type="button"
+                                                    class="lk-act-btn act-green"
+                                                    title="Ingresar stock (Compra a proveedor)"
+                                                    disabled="@(!prod.Activo)"
+                                                    @onclick="() => AbrirModalCompraAsync(prod)">
+                                                <i class="bi bi-plus-circle-fill"></i>
+                                            </button>
+                                            <button type="button"
                                                     class="lk-act-btn act-blue"
                                                     title="Trasladar entre locales"
                                                     disabled="@(!prod.Activo)"
@@ -350,7 +361,6 @@
                         </div>
                     }
 
-                    <!-- Selector de Producto -->
                     <div>
                         <label class="lk-field-label">Producto a trasladar</label>
                         <select class="lk-field-select" @bind="trasladoProductoId" @bind:after="ActualizarMaxTraslado">
@@ -361,7 +371,6 @@
                         </select>
                     </div>
 
-                    <!-- Origen -> Destino -> Cantidad -->
                     <div class="lk-transfer-grid">
                         <div class="lk-transfer-icon">
                             <i class="bi bi-box-seam-fill"></i>
@@ -455,14 +464,16 @@
                             <input type="text" class="lk-field-input" placeholder="Ej. Vidrio Templado iPad 10.9" @bind="productoEditando.Nombre" />
                         </div>
 
-                        <!-- Selector de Imagen del Producto (multipart/form-data) -->
+                        <!-- Selector de Imagen con tamaño controlado -->
                         <div class="span-2">
                             <label class="lk-field-label">Imagen del Producto (Opcional, máx. 2 MB)</label>
                             <div class="lk-img-picker">
-                                <div class="lk-img-thumb">
+                                <div class="lk-img-thumb" style="width:64px;height:64px;max-width:64px;max-height:64px;overflow:hidden;flex-shrink:0;border-radius:10px;border:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;">
                                     @if (!string.IsNullOrWhiteSpace(productoEditando.ImagenUrl))
                                     {
-                                        <img src="@productoEditando.ImagenUrl" alt="Vista previa" />
+                                        <img src="@productoEditando.ImagenUrl"
+                                             alt="Vista previa"
+                                             style="width:100%;height:100%;max-width:64px;max-height:64px;object-fit:cover;display:block;" />
                                     }
                                     else
                                     {
@@ -485,11 +496,11 @@
                         </div>
 
                         <div>
-                            <label class="lk-field-label">Stock Actual Local 2003</label>
+                            <label class="lk-field-label">Stock Actual Local 2003 (Cargar vía Compras)</label>
                             <input type="number" class="lk-field-input" value="@productoEditando.StockLocal1" disabled />
                         </div>
                         <div>
-                            <label class="lk-field-label">Stock Actual Local 2039</label>
+                            <label class="lk-field-label">Stock Actual Local 2039 (Cargar vía Compras)</label>
                             <input type="number" class="lk-field-input" value="@productoEditando.StockLocal2" disabled />
                         </div>
 
@@ -531,7 +542,7 @@
     }
 
     <!-- =========================================================
-         MODAL 3: GESTIÓN DE CATEGORÍAS (CRUD + BORRADO LÓGICO)
+         MODAL 3: GESTIÓN DE CATEGORÍAS
          ========================================================= -->
     @if (mostrarModalCategorias && SessionService.EsAdmin)
     {
@@ -556,7 +567,6 @@
                         </div>
                     }
 
-                    <!-- Formulario Crear / Editar Categoría -->
                     <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
                         <div style="flex:1;">
                             <label class="lk-field-label">
@@ -579,7 +589,6 @@
                         </button>
                     </div>
 
-                    <!-- Lista de Categorías existentes -->
                     <div class="lk-table-responsive" style="max-height:300px; overflow-y:auto;">
                         <table class="lk-table">
                             <thead>
@@ -590,50 +599,167 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (!categorias.Any())
+                                @foreach (var cat in categorias)
                                 {
-                                    <tr>
-                                        <td colspan="3" class="lk-empty-row">No hay categorías registradas aún.</td>
+                                    <tr class="@(!cat.Activa ? "row-inactive" : "")">
+                                        <td><strong>@cat.Nombre</strong></td>
+                                        <td class="text-center">
+                                            @if (cat.Activa)
+                                            {
+                                                <span class="lk-state-pill state-active"><span class="dot"></span> Activa</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="lk-state-pill state-inactive"><span class="dot"></span> Inactiva</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="lk-row-actions">
+                                                <button type="button"
+                                                        class="lk-act-btn act-blue"
+                                                        title="Renombrar categoría"
+                                                        @onclick="() => SeleccionarCategoriaEditar(cat)">
+                                                    <i class="bi bi-pencil-fill"></i>
+                                                </button>
+                                                <button type="button"
+                                                        class="lk-act-btn @(cat.Activa ? "act-red" : "act-green")"
+                                                        title="@(cat.Activa ? "Desactivar categoría" : "Reactivar categoría")"
+                                                        @onclick="() => AlternarEstadoCategoriaAsync(cat)">
+                                                    <i class="bi bi-power"></i>
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
-                                }
-                                else
-                                {
-                                    @foreach (var cat in categorias)
-                                    {
-                                        <tr class="@(!cat.Activa ? "row-inactive" : "")">
-                                            <td><strong>@cat.Nombre</strong></td>
-                                            <td class="text-center">
-                                                @if (cat.Activa)
-                                                {
-                                                    <span class="lk-state-pill state-active"><span class="dot"></span> Activa</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="lk-state-pill state-inactive"><span class="dot"></span> Inactiva</span>
-                                                }
-                                            </td>
-                                            <td class="text-center">
-                                                <div class="lk-row-actions">
-                                                    <button type="button"
-                                                            class="lk-act-btn act-blue"
-                                                            title="Renombrar categoría"
-                                                            @onclick="() => SeleccionarCategoriaEditar(cat)">
-                                                        <i class="bi bi-pencil-fill"></i>
-                                                    </button>
-                                                    <button type="button"
-                                                            class="lk-act-btn @(cat.Activa ? "act-red" : "act-green")"
-                                                            title="@(cat.Activa ? "Desactivar categoría" : "Reactivar categoría")"
-                                                            @onclick="() => AlternarEstadoCategoriaAsync(cat)">
-                                                        <i class="bi bi-power"></i>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    }
                                 }
                             </tbody>
                         </table>
                     </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- =========================================================
+         MODAL 4: INGRESO DE STOCK POR SEDE (/api/Compras)
+         ========================================================= -->
+    @if (mostrarModalCompra && SessionService.EsAdmin)
+    {
+        <div class="lk-modal-backdrop" @onclick="CerrarModals">
+            <div class="lk-modal-card modal-wide" @onclick:stopPropagation="true">
+                <div class="lk-modal-header">
+                    <div class="lk-modal-title">
+                        <i class="bi bi-box-arrow-in-down"></i>
+                        <span>Ingreso de Mercancía por Local (Compras)</span>
+                    </div>
+                    <button type="button" class="lk-modal-close" @onclick="CerrarModals">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="lk-modal-body">
+                    @if (!string.IsNullOrEmpty(errorModalCompra))
+                    {
+                        <div class="lk-modal-alert">
+                            <i class="bi bi-exclamation-circle-fill"></i>
+                            <span>@errorModalCompra</span>
+                        </div>
+                    }
+
+                    <div class="lk-prod-form-grid">
+                        <div>
+                            <label class="lk-field-label">Local Destino *</label>
+                            <select class="lk-field-select" @bind="compraNueva.SucursalId">
+                                <option value="1">Local 2003 (Sede Principal)</option>
+                                <option value="2">Local 2039 (Sucursal)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="lk-field-label">N° Factura / Remisión</label>
+                            <input type="text" class="lk-field-input" placeholder="Ej. FAC-9021" @bind="compraNueva.NumeroFactura" />
+                        </div>
+                        <div>
+                            <label class="lk-field-label">Proveedor</label>
+                            <input type="text" class="lk-field-input" placeholder="Ej. Importadora Bogotá" @bind="compraNueva.Proveedor" />
+                        </div>
+                        <div>
+                            <label class="lk-field-label">Observaciones</label>
+                            <input type="text" class="lk-field-input" placeholder="Ej. Surtido inicial vitrina" @bind="compraNueva.Observaciones" />
+                        </div>
+
+                        <div class="span-2">
+                            <label class="lk-field-label">Producto a surtir *</label>
+                            <select class="lk-field-select" @bind="compraProductoId" @bind:after="AlCambiarProductoCompra">
+                                @foreach (var p in productos.Where(x => x.Activo))
+                                {
+                                    <option value="@p.Id">@p.Nombre (2003: @p.StockLocal1 | 2039: @p.StockLocal2)</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="lk-field-label">Cantidad que ingresa *</label>
+                            <input type="number" min="1" class="lk-field-input" @bind="compraCantidad" />
+                        </div>
+                        <div>
+                            <label class="lk-field-label">Costo Unitario ($) *</label>
+                            <input type="number" min="0" step="500" class="lk-field-input" @bind="compraCostoUnitario" />
+                        </div>
+                    </div>
+
+                    <div class="lk-modal-footer-btns" style="margin-bottom:16px;">
+                        <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cerrar</button>
+                        <button type="button" class="lk-btn-save" style="background:#059669;" disabled="@guardandoOperacion" @onclick="EjecutarCompraAsync">
+                            <i class="bi bi-check-lg"></i>
+                            <span>@(guardandoOperacion ? "Registrando..." : "Cargar Stock al Local")</span>
+                        </button>
+                    </div>
+
+                    <!-- Historial reciente de ingresos/compras -->
+                    @if (historialCompras.Any())
+                    {
+                        <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+                            <strong style="font-size:0.85rem; color:#475569;">Últimos ingresos registrados:</strong>
+                            <div class="lk-table-responsive" style="max-height:180px; overflow-y:auto; margin-top:8px;">
+                                <table class="lk-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha</th>
+                                            <th>Factura / Prov.</th>
+                                            <th>Local</th>
+                                            <th class="text-right">Total</th>
+                                            <th class="text-center">Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var c in historialCompras.Take(8))
+                                        {
+                                            <tr class="@(!c.Activo ? "row-inactive" : "")">
+                                                <td>@c.FechaCompra.ToString("dd/MM HH:mm")</td>
+                                                <td>@c.NumeroFactura • @c.Proveedor</td>
+                                                <td>@c.SucursalNombre</td>
+                                                <td class="text-right">@FormatearCop(c.TotalCompra)</td>
+                                                <td class="text-center">
+                                                    @if (c.Activo)
+                                                    {
+                                                        <button type="button"
+                                                                class="lk-act-btn act-red"
+                                                                title="Anular ingreso y revertir stock"
+                                                                @onclick="() => AnularCompraHistorialAsync(c.Id)">
+                                                            <i class="bi bi-x-circle"></i>
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="lk-state-pill state-inactive">Anulada</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
@@ -667,7 +793,7 @@
     private string trasladoObservacion = "";
     private string? errorModalTraslado;
 
-    // Modal Producto + Imagen binaria para multipart/form-data
+    // Modal Producto
     private bool mostrarModalProducto;
     private ProductoDto productoEditando = new();
     private string? errorModalProducto;
@@ -679,6 +805,15 @@
     private bool mostrarModalCategorias;
     private CategoriaDto categoriaEditando = new();
     private string? errorModalCategoria;
+
+    // Modal Compras (Ingreso de Stock)
+    private bool mostrarModalCompra;
+    private CompraRegistroDto compraNueva = new();
+    private int compraProductoId;
+    private int compraCantidad = 10;
+    private decimal compraCostoUnitario;
+    private string? errorModalCompra;
+    private List<CompraResumenDto> historialCompras = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -779,12 +914,7 @@
     private void SeleccionarCategoriaEditar(CategoriaDto cat)
     {
         errorModalCategoria = null;
-        categoriaEditando = new CategoriaDto
-        {
-            Id = cat.Id,
-            Nombre = cat.Nombre,
-            Activa = cat.Activa
-        };
+        categoriaEditando = new CategoriaDto { Id = cat.Id, Nombre = cat.Nombre, Activa = cat.Activa };
     }
 
     private void CancelarEdicionCategoria()
@@ -838,6 +968,105 @@
         catch (Exception ex)
         {
             errorModalCategoria = ex.Message;
+        }
+    }
+
+    // --- Lógica Modal Compras (Ingreso de Stock) ---
+    private async Task AbrirModalCompraAsync(ProductoDto? prod)
+    {
+        errorModalCompra = null;
+        var activos = productos.Where(p => p.Activo).ToList();
+        if (!activos.Any())
+        {
+            esFeedbackError = true;
+            mensajeFeedback = "Crea primero un producto activo antes de ingresar stock.";
+            return;
+        }
+
+        var seleccionado = prod ?? activos.First();
+        compraProductoId = seleccionado.Id;
+        compraCantidad = 10;
+        compraCostoUnitario = seleccionado.CostoAdquisicion;
+        compraNueva = new CompraRegistroDto
+        {
+            SucursalId = SessionService.SedeFiltroId ?? 1,
+            NumeroFactura = $"FAC-{DateTime.Now:MMdd-HHmm}",
+            Proveedor = "Proveedor Principal"
+        };
+
+        mostrarModalCompra = true;
+        try
+        {
+            historialCompras = await InventarioService.ObtenerComprasAsync();
+        }
+        catch
+        {
+            historialCompras = new();
+        }
+    }
+
+    private void AlCambiarProductoCompra()
+    {
+        var prod = productos.FirstOrDefault(p => p.Id == compraProductoId);
+        if (prod != null)
+        {
+            compraCostoUnitario = prod.CostoAdquisicion;
+        }
+    }
+
+    private async Task EjecutarCompraAsync()
+    {
+        errorModalCompra = null;
+        if (compraCantidad <= 0)
+        {
+            errorModalCompra = "La cantidad debe ser mayor a cero.";
+            return;
+        }
+
+        guardandoOperacion = true;
+        try
+        {
+            compraNueva.Detalles = new List<CompraDetalleItemDto>
+            {
+                new()
+                {
+                    ProductoId = compraProductoId,
+                    Cantidad = compraCantidad,
+                    CostoUnitario = compraCostoUnitario
+                }
+            };
+
+            var resultado = await InventarioService.RegistrarCompraAsync(compraNueva);
+            if (resultado.Exito)
+            {
+                mostrarModalCompra = false;
+                esFeedbackError = false;
+                mensajeFeedback = resultado.Mensaje;
+            }
+            else
+            {
+                errorModalCompra = resultado.Mensaje;
+            }
+        }
+        finally
+        {
+            guardandoOperacion = false;
+        }
+    }
+
+    private async Task AnularCompraHistorialAsync(int compraId)
+    {
+        errorModalCompra = null;
+        var res = await InventarioService.AnularCompraAsync(compraId);
+        if (res.Exito)
+        {
+            historialCompras = await InventarioService.ObtenerComprasAsync();
+            esFeedbackError = false;
+            mensajeFeedback = res.Mensaje;
+        }
+        else
+        {
+            errorModalCompra = res.Mensaje;
         }
     }
 
@@ -997,7 +1226,7 @@
 
         if (productoEditando.CategoriaId <= 0)
         {
-            errorModalProducto = "Selecciona una categoría válida (si no hay ninguna, créala primero en el botón Categorías).";
+            errorModalProducto = "Selecciona una categoría válida.";
             return;
         }
 
@@ -1053,6 +1282,7 @@
         mostrarModalTraslado = false;
         mostrarModalProducto = false;
         mostrarModalCategorias = false;
+        mostrarModalCompra = false;
     }
 
     public void Dispose()

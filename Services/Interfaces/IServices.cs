@@ -18,7 +18,7 @@ public interface IUserSessionService
     void Logout();
 }
 
-// 2. Gestión de Catálogo, Stock por Local y Traslados Internos (Módulo 1)
+// 2. Gestión de Catálogo, Stock por Local, Compras y Traslados Internos (Módulo 1)
 public interface IInventarioService
 {
     event Action? OnInventarioChanged;
@@ -32,6 +32,11 @@ public interface IInventarioService
     Task<(bool Exito, string Mensaje)> RegistrarTrasladoAsync(
         int productoId, int sedeOrigenId, int sedeDestinoId, int cantidad, string usuario, string observacion);
     Task<List<TrasladoDto>> ObtenerHistorialTrasladosAsync();
+
+    // Ingreso de mercancía por sede (/api/Compras)
+    Task<(bool Exito, string Mensaje)> RegistrarCompraAsync(CompraRegistroDto compra);
+    Task<List<CompraResumenDto>> ObtenerComprasAsync(int? sucursalId = null);
+    Task<(bool Exito, string Mensaje)> AnularCompraAsync(int compraId);
 }
 
 // 3. Punto de Venta (POS) y Facturación (Módulo 2)
