@@ -1,0 +1,139 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using TecnologiaDigitalLK.Models;
+using TecnologiaDigitalLK.Services.Interfaces;
+
+namespace TecnologiaDigitalLK.Services.Api;
+
+public class ApiCierreCajaService : ICierreCajaService
+{
+    private readonly HttpClient _http;
+    private readonly IUserSessionService _session;
+
+    private static readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public event Action? OnGastosChanged;
+
+    public ApiCierreCajaService(HttpClient http, IUserSessionService session)
+    {
+        _http = http;
+        _session = session;
+    }
+
+    private void AdjuntarToken()
+    {
+        if (_session is ApiUserSessionService apiSession && !string.IsNullOrWhiteSpace(apiSession.TokenJwt))
+        {
+            _http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", apiSession.TokenJwt);
+        }
+    }
+
+    public async Task RegistrarGastoAsync(GastoOperativoDto gasto)
+    {
+        if (string.IsNullOrWhiteSpace(gasto.Concepto))
+            throw new Exception("La descripción/concepto del gasto es obligatoria.");
+
+        if (gasto.Monto <= 0)
+            throw new Exception("El monto del gasto debe ser mayor a cero.");
+
+        AdjuntarToken();
+
+        // Si trae categoría, la incluimos en la descripción para no perder ese dato en el backend
+        string descripcion = string.IsNullOrWhiteSpace(gasto.CategoriaGasto)
+            ? gasto.Concepto.Trim()
+            : $"[{gasto.CategoriaGasto.Trim()}] {gasto.Concepto.Trim()}";
+
+        var payload = new
+        {
+            descripcion,
+            monto = gasto.Monto
+        };
+
+        var response = await _http.PostAsJsonAsync("api/Gasto", payload);
+        var body = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new Exception($"Error {(int)response.StatusCode} al registrar gasto: {body}");
+
+        OnGastosChanged?.Invoke();
+    }
+
+    public async Task<List<GastoOperativoDto>> ObtenerGastosAsync(DateTime? fecha = null, int? sedeId = null)
+    {
+        AdjuntarToken();
+
+        var queryParams = new List<string>();
+        if (fecha.HasValue)
+        {
+            string fechaIso = fecha.Value.Date.ToString("yyyy-MM-ddTHH:mm:ss");
+            queryParams.Add($"fecha={Uri.EscapeDataString(fechaIso)}");
+        }
+
+        if (sedeId.HasValue && sedeId.Value > 0)
+        {
+            queryParams.Add($"sucursalId={sedeId.Value}");
+        }
+
+        string url = queryParams.Count > 0
+            ? $"api/Gasto?{string.Join("&", queryParams)}"
+            : "api/Gasto";
+
+        var response = await _http.GetAsync(url);
+        var rawJson = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new Exception($"Error {(int)response.StatusCode} al consultar gastos: {rawJson}");
+
+        var listaApi = JsonSerializer.Deserialize<List<GastoApiResponse>>(rawJson, _jsonOptions) ?? new();
+
+        return listaApi
+            .Where(g => g.Activo != false) // Si el backend devuelve gastos anulados, los omitimos
+            .Select(g =>
+            {
+                string rawDesc = g.Descripcion ?? g.Concepto ?? "Gasto operativo";
+                string categoria = "Operativo";
+                string concepto = rawDesc;
+
+                if (rawDesc.StartsWith("[") && rawDesc.Contains("]"))
+                {
+                    int fin = rawDesc.IndexOf(']');
+                    categoria = rawDesc.Substring(1, fin - 1).Trim();
+                    concepto = rawDesc.Substring(fin + 1).Trim();
+                }
+
+                return new GastoOperativoDto
+                {
+                    Id = g.Id,
+                    Fecha = g.Fecha != default ? g.Fecha : (g.FechaHora != default ? g.FechaHora : DateTime.Now),
+                    SedeId = g.SucursalId > 0 ? g.SucursalId : (g.SucursalNombre?.Contains("2039") == true ? 2 : 1),
+                    SedeNombre = g.SucursalNombre ?? (g.SucursalId == 2 ? "Local 2039" : "Local 2003"),
+                    Concepto = concepto,
+                    CategoriaGasto = categoria,
+                    Monto = g.Monto,
+                    RegistradoPor = g.UsuarioNombre ?? "Sistema"
+                };
+            })
+            .OrderByDescending(g => g.Fecha)
+            .ToList();
+    }
+
+    // DTO interno para deserializar la respuesta de Swagger
+    private sealed class GastoApiResponse
+    {
+        public int Id { get; set; }
+        public DateTime Fecha { get; set; }
+        public DateTime FechaHora { get; set; }
+        public int SucursalId { get; set; }
+        public string? SucursalNombre { get; set; }
+        public string? Descripcion { get; set; }
+        public string? Concepto { get; set; }
+        public decimal Monto { get; set; }
+        public string? UsuarioNombre { get; set; }
+        public bool? Activo { get; set; }
+    }
+}
