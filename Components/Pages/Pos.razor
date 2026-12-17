@@ -2,9 +2,11 @@
 @implements IDisposable
 @using System.Globalization
 @using TecnologiaDigitalLK.Models
+@using TecnologiaDigitalLK.Services.Api
 @using TecnologiaDigitalLK.Services.Interfaces
 @inject IInventarioService InventarioService
 @inject IVentasService VentasService
+@inject IMetodosPagoService MetodosPagoService
 @inject IUserSessionService SessionService
 
 <PageTitle>Punto de Venta (POS) - Tecnología Digital LK</PageTitle>
@@ -252,26 +254,15 @@
             <div class="lk-cart-footer">
                 <div class="lk-pay-label">Método de Pago</div>
                 <div class="lk-pay-methods">
-                    <button type="button"
-                            class="lk-pay-btn @(metodoPago == "Efectivo" ? "active" : "")"
-                            @onclick='() => metodoPago = "Efectivo"'>
-                        <i class="bi bi-cash-coin"></i>
-                        <span>Efectivo</span>
-                    </button>
-
-                    <button type="button"
-                            class="lk-pay-btn @(metodoPago == "Nequi" ? "active" : "")"
-                            @onclick='() => metodoPago = "Nequi"'>
-                        <i class="bi bi-qr-code-scan"></i>
-                        <span>Nequi</span>
-                    </button>
-
-                    <button type="button"
-                            class="lk-pay-btn @(metodoPago == "Tarjeta" ? "active" : "")"
-                            @onclick='() => metodoPago = "Tarjeta"'>
-                        <i class="bi bi-credit-card-2-front-fill"></i>
-                        <span>Tarjeta</span>
-                    </button>
+                    @foreach (var mp in metodosPago)
+                    {
+                        <button type="button"
+                                class="lk-pay-btn @(metodoPagoSeleccionadoId == mp.Id ? "active" : "")"
+                                @onclick="() => SeleccionarMetodoPago(mp)">
+                            <i class="bi @ObtenerIconoMetodoPago(mp.Nombre)"></i>
+                            <span>@mp.Nombre</span>
+                        </button>
+                    }
                 </div>
 
                 @if (SessionService.EsAdmin && carrito.Any())
@@ -357,12 +348,14 @@
     private List<ProductoDto> productos = new();
     private List<CategoriaDto> categorias = new();
     private List<DetalleVentaDto> carrito = new();
+    private List<MetodoPagoDto> metodosPago = new();
 
     private int sedeActivaId = 1; // 1 = Local 2003, 2 = Local 2039
     private string textoBusqueda = "";
     private int categoriaIdSeleccionada = 0;
     private TipoTarifa tarifaGlobal = TipoTarifa.Detal;
-    private string metodoPago = "Efectivo";
+    private int metodoPagoSeleccionadoId = 1;
+    private string metodoPagoNombre = "Efectivo";
     private string? alertaCarrito;
     private bool procesandoVenta;
     private VentaDto? ultimaVentaConfirmada;
@@ -372,7 +365,7 @@
         SincronizarSedeDesdeSesion();
         SessionService.OnChange += AlCambiarSesion;
         InventarioService.OnInventarioChanged += AlCambiarInventario;
-        await CargarCatalogoAsync();
+        await Task.WhenAll(CargarCatalogoAsync(), CargarMetodosPagoAsync());
     }
 
     private void SincronizarSedeDesdeSesion()
@@ -406,6 +399,50 @@
         productos = await InventarioService.ObtenerProductosAsync(incluirInactivos: false);
         categorias = await InventarioService.ObtenerCategoriasAsync();
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task CargarMetodosPagoAsync()
+    {
+        try
+        {
+            var desdeApi = await MetodosPagoService.ObtenerMetodosPagoAsync();
+            if (desdeApi.Any())
+            {
+                metodosPago = desdeApi;
+                var primero = metodosPago.First();
+                metodoPagoSeleccionadoId = primero.Id;
+                metodoPagoNombre = primero.Nombre;
+                return;
+            }
+        }
+        catch
+        {
+            // Respaldo si el endpoint de métodos de pago falla temporalmente
+        }
+
+        metodosPago = new List<MetodoPagoDto>
+        {
+            new() { Id = 1, Nombre = "Efectivo" },
+            new() { Id = 2, Nombre = "Nequi" },
+            new() { Id = 3, Nombre = "Tarjeta" }
+        };
+        metodoPagoSeleccionadoId = metodosPago.First().Id;
+        metodoPagoNombre = metodosPago.First().Nombre;
+    }
+
+    private void SeleccionarMetodoPago(MetodoPagoDto mp)
+    {
+        metodoPagoSeleccionadoId = mp.Id;
+        metodoPagoNombre = mp.Nombre;
+    }
+
+    private string ObtenerIconoMetodoPago(string nombre)
+    {
+        var lower = nombre.ToLowerInvariant();
+        if (lower.Contains("efectivo")) return "bi-cash-coin";
+        if (lower.Contains("nequi") || lower.Contains("daviplata") || lower.Contains("qr") || lower.Contains("transfer")) return "bi-qr-code-scan";
+        if (lower.Contains("tarjeta") || lower.Contains("datafono") || lower.Contains("crédito") || lower.Contains("débito")) return "bi-credit-card-2-front-fill";
+        return "bi-wallet2";
     }
 
     private void AlCambiarInventario() => _ = CargarCatalogoAsync();
@@ -503,13 +540,6 @@
 
     private bool PuedeConfirmarVenta => carrito.Any() && !HayItemDebajoDelCosto;
 
-    private int ObtenerMetodoPagoId(string nombreMetodo) => nombreMetodo switch
-    {
-        "Nequi" => 2,
-        "Tarjeta" => 3,
-        _ => 1 // Efectivo
-    };
-
     private async Task ConfirmarVentaAsync()
     {
         if (!PuedeConfirmarVenta || procesandoVenta) return;
@@ -523,8 +553,8 @@
             SedeNombre = NombreSedeActiva,
             UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
             CajeroNombre = SessionService.UsuarioActual?.NombreCompleto ?? "Cajero Mostrador",
-            MetodoPagoId = ObtenerMetodoPagoId(metodoPago),
-            MetodoPago = metodoPago,
+            MetodoPagoId = metodoPagoSeleccionadoId,
+            MetodoPago = metodoPagoNombre,
             TotalVenta = TotalCarrito,
             GananciaNetaTotal = GananciaNetaCarrito,
             Detalles = carrito.Select(d => new DetalleVentaDto

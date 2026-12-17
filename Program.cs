@@ -29,6 +29,7 @@ builder.Services.AddScoped<IInventarioService, ApiInventarioService>();
 builder.Services.AddScoped<IVentasService, ApiVentasService>();
 builder.Services.AddScoped<ICierreCajaService, ApiCierreCajaService>();
 builder.Services.AddScoped<IReportesService, ApiReportesService>();
+builder.Services.AddScoped<IMetodosPagoService, ApiMetodosPagoService>();
 
 var app = builder.Build();
 
