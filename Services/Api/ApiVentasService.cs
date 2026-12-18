@@ -49,13 +49,18 @@ public class ApiVentasService : IVentasService
                 ? nuevaVenta.MetodoPagoId
                 : (nuevaVenta.MetodoPago ?? "Efectivo").Trim().ToLowerInvariant() switch
                 {
-                    var m when m.Contains("transfer") || m.Contains("nequi") || m.Contains("davi") => 2,
+                    var m when m.Contains("transfer") || m.Contains("nequi") || m.Contains("davi") || m.Contains("bancolombia") => 2,
                     var m when m.Contains("tarjet") || m.Contains("datá") || m.Contains("data") => 3,
                     _ => 1
                 };
 
+            int sucursalId = nuevaVenta.SedeId > 0
+                ? nuevaVenta.SedeId
+                : (_session.UsuarioActual?.SedeId ?? 1);
+
             var payload = new
             {
+                sucursalId,
                 metodoPagoId,
                 detallesVenta = nuevaVenta.Detalles.Select(d => new
                 {
@@ -73,6 +78,7 @@ public class ApiVentasService : IVentasService
                 return (false, $"Error {(int)response.StatusCode} al registrar venta: {body}", null);
 
             nuevaVenta.Fecha = DateTime.Now;
+            nuevaVenta.SedeId = sucursalId;
             nuevaVenta.MetodoPagoId = metodoPagoId;
             nuevaVenta.TotalVenta = nuevaVenta.Detalles.Sum(d => d.Subtotal);
             nuevaVenta.GananciaNetaTotal = nuevaVenta.Detalles.Sum(d => d.GananciaLinea);
@@ -107,23 +113,8 @@ public class ApiVentasService : IVentasService
     {
         AdjuntarToken();
 
-        var queryParams = new List<string>();
-        if (sedeId.HasValue && sedeId.Value > 0)
-            queryParams.Add($"SucursalId={sedeId.Value}");
-
-        if (fecha.HasValue)
-        {
-            var inicio = fecha.Value.Date.ToString("yyyy-MM-ddTHH:mm:ss");
-            var fin = fecha.Value.Date.AddDays(1).AddSeconds(-1).ToString("yyyy-MM-ddTHH:mm:ss");
-            queryParams.Add($"FechaInicio={Uri.EscapeDataString(inicio)}");
-            queryParams.Add($"FechaFin={Uri.EscapeDataString(fin)}");
-        }
-
-        string url = queryParams.Count > 0
-            ? $"api/Venta?{string.Join("&", queryParams)}"
-            : "api/Venta";
-
-        var response = await _http.GetAsync(url);
+        // Pedimos las ventas sin recortar por fecha UTC del servidor
+        var response = await _http.GetAsync("api/Venta");
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
@@ -131,33 +122,59 @@ public class ApiVentasService : IVentasService
 
         var listaApi = JsonSerializer.Deserialize<List<VentaApiResponse>>(rawJson, _jsonOptions) ?? new();
 
-        return listaApi
+        var resultado = listaApi
             .Where(v => v.Activo)
-            .Select(v => new VentaDto
+            .Select(v =>
             {
-                Id = v.Id,
-                NumeroFactura = $"VTA-{v.Id:D5}",
-                Fecha = v.FechaHora != default
-                ? DateTime.SpecifyKind(v.FechaHora, DateTimeKind.Utc).ToLocalTime()
-                : DateTime.Now,
-                SedeId = v.SucursalNombre?.Contains("2039") == true ? 2 : 1,
-                SedeNombre = string.IsNullOrWhiteSpace(v.SucursalNombre) ? "Local 2003" : v.SucursalNombre,
-                CajeroNombre = string.IsNullOrWhiteSpace(v.UsuarioNombre) ? "Cajero" : v.UsuarioNombre,
-                MetodoPago = string.IsNullOrWhiteSpace(v.MetodoDePagoNombre) ? "Efectivo" : v.MetodoDePagoNombre,
-                TotalVenta = v.TotalVenta,
-                GananciaNetaTotal = v.UtilidadNetaTotal,
-                Detalles = v.DetallesVenta?.Select(d => new DetalleVentaDto
+                int sedeRealId = v.SucursalId > 0
+                    ? v.SucursalId
+                    : (!string.IsNullOrWhiteSpace(v.SucursalNombre) &&
+                       (v.SucursalNombre.Contains("2039", StringComparison.OrdinalIgnoreCase) ||
+                        v.SucursalNombre.Contains("Secundaria", StringComparison.OrdinalIgnoreCase) ||
+                        v.SucursalNombre.Contains("2", StringComparison.OrdinalIgnoreCase)))
+                        ? 2
+                        : 1;
+
+                string sedeRealNombre = sedeRealId == 2 ? "Local 2039" : "Local 2003";
+
+                return new VentaDto
                 {
-                    ProductoNombre = d.ProductoNombre ?? string.Empty,
-                    Cantidad = d.Cantidad,
-                    TarifaAplicada = string.Equals(d.TipoTarifa, "Mayor", StringComparison.OrdinalIgnoreCase)
-                        ? TipoTarifa.PorMayor
-                        : TipoTarifa.Detal,
-                    CostoUnitarioSnapshot = d.CostoHistorico,
-                    PrecioListaUnitario = d.PrecioVendido,
-                    PrecioFinalUnitario = d.PrecioVendido
-                }).ToList() ?? new()
-            })
+                    Id = v.Id,
+                    NumeroFactura = $"VTA-{v.Id:D5}",
+                    Fecha = v.FechaHora != default
+                        ? DateTime.SpecifyKind(v.FechaHora, DateTimeKind.Utc).ToLocalTime()
+                        : DateTime.Now,
+                    SedeId = sedeRealId,
+                    SedeNombre = sedeRealNombre,
+                    CajeroNombre = string.IsNullOrWhiteSpace(v.UsuarioNombre) ? "Cajero" : v.UsuarioNombre,
+                    MetodoPago = string.IsNullOrWhiteSpace(v.MetodoDePagoNombre) ? "Efectivo" : v.MetodoDePagoNombre,
+                    TotalVenta = v.TotalVenta,
+                    GananciaNetaTotal = v.UtilidadNetaTotal,
+                    Detalles = v.DetallesVenta?.Select(d => new DetalleVentaDto
+                    {
+                        ProductoNombre = d.ProductoNombre ?? string.Empty,
+                        Cantidad = d.Cantidad,
+                        TarifaAplicada = string.Equals(d.TipoTarifa, "Mayor", StringComparison.OrdinalIgnoreCase)
+                            ? TipoTarifa.PorMayor
+                            : TipoTarifa.Detal,
+                        CostoUnitarioSnapshot = d.CostoHistorico,
+                        PrecioListaUnitario = d.PrecioVendido,
+                        PrecioFinalUnitario = d.PrecioVendido
+                    }).ToList() ?? new()
+                };
+            });
+
+        if (sedeId.HasValue && sedeId.Value > 0)
+        {
+            resultado = resultado.Where(v => v.SedeId == sedeId.Value);
+        }
+
+        if (fecha.HasValue)
+        {
+            resultado = resultado.Where(v => v.Fecha.Date == fecha.Value.Date);
+        }
+
+        return resultado
             .OrderByDescending(v => v.Fecha)
             .ToList();
     }
@@ -167,6 +184,7 @@ public class ApiVentasService : IVentasService
     {
         public int Id { get; set; }
         public DateTime FechaHora { get; set; }
+        public int SucursalId { get; set; }
         public string? SucursalNombre { get; set; }
         public string? UsuarioNombre { get; set; }
         public string? MetodoDePagoNombre { get; set; }

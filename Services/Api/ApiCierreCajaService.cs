@@ -43,13 +43,17 @@ public class ApiCierreCajaService : ICierreCajaService
 
         AdjuntarToken();
 
-        // Si trae categoría, la incluimos en la descripción para no perder ese dato en el backend
         string descripcion = string.IsNullOrWhiteSpace(gasto.CategoriaGasto)
             ? gasto.Concepto.Trim()
             : $"[{gasto.CategoriaGasto.Trim()}] {gasto.Concepto.Trim()}";
 
+        int sucursalId = gasto.SedeId > 0
+            ? gasto.SedeId
+            : (_session.UsuarioActual?.SedeId ?? 1);
+
         var payload = new
         {
+            sucursalId,
             descripcion,
             monto = gasto.Monto
         };
@@ -91,8 +95,8 @@ public class ApiCierreCajaService : ICierreCajaService
 
         var listaApi = JsonSerializer.Deserialize<List<GastoApiResponse>>(rawJson, _jsonOptions) ?? new();
 
-        return listaApi
-            .Where(g => g.Activo != false) // Si el backend devuelve gastos anulados, los omitimos
+        var resultado = listaApi
+            .Where(g => g.Activo != false)
             .Select(g =>
             {
                 string rawDesc = g.Descripcion ?? g.Concepto ?? "Gasto operativo";
@@ -106,18 +110,36 @@ public class ApiCierreCajaService : ICierreCajaService
                     concepto = rawDesc.Substring(fin + 1).Trim();
                 }
 
+                int sedeRealId = g.SucursalId > 0
+                    ? g.SucursalId
+                    : (!string.IsNullOrWhiteSpace(g.SucursalNombre) &&
+                       (g.SucursalNombre.Contains("2039", StringComparison.OrdinalIgnoreCase) ||
+                        g.SucursalNombre.Contains("Secundaria", StringComparison.OrdinalIgnoreCase) ||
+                        g.SucursalNombre.Contains("2", StringComparison.OrdinalIgnoreCase)))
+                        ? 2
+                        : 1;
+
+                string sedeRealNombre = sedeRealId == 2 ? "Local 2039" : "Local 2003";
+
                 return new GastoOperativoDto
                 {
                     Id = g.Id,
                     Fecha = g.Fecha != default ? g.Fecha : (g.FechaHora != default ? g.FechaHora : DateTime.Now),
-                    SedeId = g.SucursalId > 0 ? g.SucursalId : (g.SucursalNombre?.Contains("2039") == true ? 2 : 1),
-                    SedeNombre = g.SucursalNombre ?? (g.SucursalId == 2 ? "Local 2039" : "Local 2003"),
+                    SedeId = sedeRealId,
+                    SedeNombre = sedeRealNombre,
                     Concepto = concepto,
                     CategoriaGasto = categoria,
                     Monto = g.Monto,
                     RegistradoPor = g.UsuarioNombre ?? "Sistema"
                 };
-            })
+            });
+
+        if (sedeId.HasValue && sedeId.Value > 0)
+        {
+            resultado = resultado.Where(g => g.SedeId == sedeId.Value);
+        }
+
+        return resultado
             .OrderByDescending(g => g.Fecha)
             .ToList();
     }

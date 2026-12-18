@@ -1236,6 +1236,12 @@
             return;
         }
 
+        if (productoEditando.StockMinimo <= 0)
+        {
+            errorModalProducto = "Debes seleccionar un stock mínimo mayor a 0.";
+            return;
+        }
+
         var cat = categorias.FirstOrDefault(c => c.Id == productoEditando.CategoriaId);
         if (cat != null)
         {

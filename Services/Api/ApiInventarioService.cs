@@ -168,6 +168,7 @@ public class ApiInventarioService : IInventarioService
             ImagenUrl = imagenCompleta,
             StockLocal1 = stockLocal1,
             StockLocal2 = stockLocal2,
+            StockMinimo = p.StockMinimo,
             CostoAdquisicion = p.CostoAdquisicion,
             PrecioDetal = p.PrecioDetal,
             PrecioPorMayor = p.PrecioMayor,
@@ -192,6 +193,7 @@ public class ApiInventarioService : IInventarioService
         form.Add(new StringContent(producto.CostoAdquisicion.ToString(CultureInfo.InvariantCulture)), "CostoAdquisicion");
         form.Add(new StringContent(producto.PrecioDetal.ToString(CultureInfo.InvariantCulture)), "PrecioDetal");
         form.Add(new StringContent(producto.PrecioPorMayor.ToString(CultureInfo.InvariantCulture)), "PrecioMayor");
+        form.Add(new StringContent(producto.StockMinimo.ToString(CultureInfo.InvariantCulture)), "StockMinimo");
 
         if (imagenStream is not null && !string.IsNullOrWhiteSpace(nombreArchivo))
         {
@@ -426,6 +428,7 @@ public class ApiInventarioService : IInventarioService
         public decimal CostoAdquisicion { get; set; }
         public decimal PrecioDetal { get; set; }
         public decimal PrecioMayor { get; set; }
+        public int StockMinimo { get; set; }
         public int StockTotal { get; set; }
         public bool? Activo { get; set; }
         public List<StockSucursalApiDto>? Stocks { get; set; }
