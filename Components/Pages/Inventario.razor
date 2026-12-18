@@ -17,7 +17,7 @@
             <div>
                 <h1 class="lk-inv-title">Inventario & Traslados</h1>
                 <p class="lk-inv-subtitle">
-                    Tecnología Digital LK • C.C. Sanandrexitos Piso 2, Locales 2003 y 2039, Ibagué
+                    Tecnología Digital LK • C.C. Sanandrexitos Piso 2, Locales 2003, 2039 y Bodega, Ibagué
                     @if (!SessionService.EsAdmin)
                     {
                         <span class="lk-role-notice"> • Vista Operativa (Solo Consulta de Stock)</span>
@@ -25,7 +25,6 @@
                 </p>
             </div>
         </div>
-
         @if (SessionService.EsAdmin)
         {
             <div class="lk-inv-actions">
@@ -80,7 +79,6 @@
                 </button>
             }
         </div>
-
         <div class="lk-category-box">
             <i class="bi bi-grid-fill"></i>
             <select class="lk-category-select" @bind="categoriaIdSeleccionada" @bind:after="ReiniciarPaginacion">
@@ -91,7 +89,6 @@
                 }
             </select>
         </div>
-
         <div class="lk-status-switch">
             <button type="button"
                     class="lk-switch-btn @(mostrarActivos ? "active" : "")"
@@ -123,6 +120,12 @@
                         <th class="text-center @(SessionService.SedeFiltroId == 1 ? "col-dimmed" : "")">
                             Stock<br />Local 2039
                         </th>
+                        @if (SessionService.EsAdmin)
+                        {
+                            <th class="text-center">
+                                Stock<br />Bodega
+                            </th>
+                        }
                         <th class="text-center">Total</th>
                         @if (SessionService.EsAdmin)
                         {
@@ -153,7 +156,7 @@
                     @if (!ProductosPaginados.Any())
                     {
                         <tr>
-                            <td colspan="@(SessionService.EsAdmin ? 9 : 7)" class="lk-empty-row">
+                            <td colspan="@(SessionService.EsAdmin ? 10 : 7)" class="lk-empty-row">
                                 <i class="bi bi-inbox"></i>
                                 <p>No se encontraron productos con los filtros seleccionados.</p>
                             </td>
@@ -165,7 +168,6 @@
                         {
                             bool esStockCritico = prod.Activo && (prod.StockLocal1 <= prod.StockMinimo || prod.StockLocal2 <= prod.StockMinimo);
                             bool esBajaRotacion = prod.Activo && prod.DiasSinMovimiento >= 30;
-
                             <tr class="@(!prod.Activo ? "row-inactive" : "")">
                                 <!-- Producto + Imagen -->
                                 <td>
@@ -206,26 +208,31 @@
                                         </div>
                                     </div>
                                 </td>
-
                                 <!-- Stock Local 2003 (Local 1) -->
                                 <td class="text-center @(SessionService.SedeFiltroId == 2 ? "col-dimmed" : "")">
                                     <span class="lk-stock-num @(prod.Activo && prod.StockLocal1 <= prod.StockMinimo ? "stock-low" : "")">
                                         @prod.StockLocal1
                                     </span>
                                 </td>
-
                                 <!-- Stock Local 2039 (Local 2) -->
                                 <td class="text-center @(SessionService.SedeFiltroId == 1 ? "col-dimmed" : "")">
                                     <span class="lk-stock-num @(prod.Activo && prod.StockLocal2 <= prod.StockMinimo ? "stock-low" : "")">
                                         @prod.StockLocal2
                                     </span>
                                 </td>
-
+                                <!-- Stock Bodega (Solo Admin) -->
+                                @if (SessionService.EsAdmin)
+                                {
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis rounded-pill px-3">
+                                            @prod.StockBodega uds
+                                        </span>
+                                    </td>
+                                }
                                 <!-- Total Consolidado -->
                                 <td class="text-center">
                                     <span class="lk-stock-total">@prod.StockTotal</span>
                                 </td>
-
                                 <!-- Costo Base (Solo Admin) -->
                                 @if (SessionService.EsAdmin)
                                 {
@@ -233,7 +240,6 @@
                                         <span class="lk-money-cost">@FormatearCop(prod.CostoAdquisicion)</span>
                                     </td>
                                 }
-
                                 <!-- Precio Detal + Margen Automático -->
                                 <td class="text-center">
                                     <div class="lk-price-stack">
@@ -244,7 +250,6 @@
                                         }
                                     </div>
                                 </td>
-
                                 <!-- Precio Por Mayor + Margen Automático -->
                                 <td class="text-center">
                                     <div class="lk-price-stack">
@@ -255,7 +260,6 @@
                                         }
                                     </div>
                                 </td>
-
                                 <!-- Estado Activo / Inactivo -->
                                 <td class="text-center">
                                     @if (prod.Activo)
@@ -271,7 +275,6 @@
                                         </span>
                                     }
                                 </td>
-
                                 <!-- Acciones (Solo Admin) -->
                                 @if (SessionService.EsAdmin)
                                 {
@@ -286,7 +289,7 @@
                                             </button>
                                             <button type="button"
                                                     class="lk-act-btn act-blue"
-                                                    title="Trasladar entre locales"
+                                                    title="Trasladar entre locales y bodega"
                                                     disabled="@(!prod.Activo)"
                                                     @onclick="() => AbrirModalTraslado(prod)">
                                                 <i class="bi bi-arrow-left-right"></i>
@@ -336,7 +339,7 @@
     </div>
 
     <!-- =========================================================
-         MODAL 1: TRASLADO ENTRE LOCALES
+         MODAL 1: TRASLADO ENTRE LOCALES Y BODEGA
          ========================================================= -->
     @if (mostrarModalTraslado && SessionService.EsAdmin)
     {
@@ -345,13 +348,12 @@
                 <div class="lk-modal-header">
                     <div class="lk-modal-title">
                         <i class="bi bi-arrow-left-right"></i>
-                        <span>Traslado entre Locales</span>
+                        <span>Traslado entre Locales y Bodega</span>
                     </div>
                     <button type="button" class="lk-modal-close" @onclick="CerrarModals">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
-
                 <div class="lk-modal-body">
                     @if (!string.IsNullOrEmpty(errorModalTraslado))
                     {
@@ -360,17 +362,15 @@
                             <span>@errorModalTraslado</span>
                         </div>
                     }
-
                     <div>
                         <label class="lk-field-label">Producto a trasladar</label>
                         <select class="lk-field-select" @bind="trasladoProductoId" @bind:after="ActualizarMaxTraslado">
                             @foreach (var p in productos.Where(x => x.Activo))
                             {
-                                <option value="@p.Id">@p.Nombre (Local 2003: @p.StockLocal1 uds | Local 2039: @p.StockLocal2 uds)</option>
+                                <option value="@p.Id">@p.Nombre (2003: @p.StockLocal1 | 2039: @p.StockLocal2 | Bodega: @p.StockBodega)</option>
                             }
                         </select>
                     </div>
-
                     <div class="lk-transfer-grid">
                         <div class="lk-transfer-icon">
                             <i class="bi bi-box-seam-fill"></i>
@@ -380,6 +380,7 @@
                             <select class="lk-field-select" @bind="trasladoOrigenId" @bind:after="SincronizarDestino">
                                 <option value="1">Local 2003 (@(ProductoTrasladoActual?.StockLocal1 ?? 0) uds)</option>
                                 <option value="2">Local 2039 (@(ProductoTrasladoActual?.StockLocal2 ?? 0) uds)</option>
+                                <option value="3">Bodega (@(ProductoTrasladoActual?.StockBodega ?? 0) uds)</option>
                             </select>
                         </div>
                         <div class="lk-transfer-arrow">
@@ -390,6 +391,7 @@
                             <select class="lk-field-select" @bind="trasladoDestinoId">
                                 <option value="1">Local 2003 (@(ProductoTrasladoActual?.StockLocal1 ?? 0) uds)</option>
                                 <option value="2">Local 2039 (@(ProductoTrasladoActual?.StockLocal2 ?? 0) uds)</option>
+                                <option value="3">Bodega (@(ProductoTrasladoActual?.StockBodega ?? 0) uds)</option>
                             </select>
                         </div>
                         <div>
@@ -400,15 +402,13 @@
                             </div>
                         </div>
                     </div>
-
                     <div>
                         <label class="lk-field-label">Observación (Opcional)</label>
                         <input type="text"
                                class="lk-field-input"
-                               placeholder="Ej. Reposición vitrina Local 2039"
+                               placeholder="Ej. Reposición vitrina Local 2039 desde Bodega"
                                @bind="trasladoObservacion" />
                     </div>
-
                     <button type="button" class="lk-btn-confirm-transfer" disabled="@guardandoOperacion" @onclick="EjecutarTrasladoAsync">
                         <i class="bi bi-check-lg"></i>
                         <span>@(guardandoOperacion ? "Registrando..." : "Confirmar Traslado")</span>
@@ -434,7 +434,6 @@
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
-
                 <div class="lk-modal-body">
                     @if (!string.IsNullOrEmpty(errorModalProducto))
                     {
@@ -443,7 +442,6 @@
                             <span>@errorModalProducto</span>
                         </div>
                     }
-
                     <div class="lk-prod-form-grid">
                         <div>
                             <label class="lk-field-label">Código / SKU (Generado por sistema)</label>
@@ -458,12 +456,10 @@
                                 }
                             </select>
                         </div>
-
                         <div class="span-2">
                             <label class="lk-field-label">Nombre del Producto *</label>
                             <input type="text" class="lk-field-input" placeholder="Ej. Vidrio Templado iPad 10.9" @bind="productoEditando.Nombre" />
                         </div>
-
                         <!-- Selector de Imagen con tamaño controlado -->
                         <div class="span-2">
                             <label class="lk-field-label">Imagen del Producto (Opcional, máx. 2 MB)</label>
@@ -494,7 +490,6 @@
                                 }
                             </div>
                         </div>
-
                         <div>
                             <label class="lk-field-label">Stock Actual Local 2003 (Cargar vía Compras)</label>
                             <input type="number" class="lk-field-input" value="@productoEditando.StockLocal1" disabled />
@@ -503,7 +498,10 @@
                             <label class="lk-field-label">Stock Actual Local 2039 (Cargar vía Compras)</label>
                             <input type="number" class="lk-field-input" value="@productoEditando.StockLocal2" disabled />
                         </div>
-
+                        <div>
+                            <label class="lk-field-label">Stock Actual Bodega (Cargar vía Compras)</label>
+                            <input type="number" class="lk-field-input" value="@productoEditando.StockBodega" disabled />
+                        </div>
                         <div>
                             <label class="lk-field-label">Alerta Stock Mínimo</label>
                             <input type="number" min="1" class="lk-field-input" @bind="productoEditando.StockMinimo" />
@@ -512,7 +510,6 @@
                             <label class="lk-field-label">Costo Adquisición ($) *</label>
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.CostoAdquisicion" @bind:event="oninput" />
                         </div>
-
                         <div>
                             <label class="lk-field-label">
                                 Precio Detal ($) *
@@ -528,7 +525,6 @@
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.PrecioPorMayor" @bind:event="oninput" />
                         </div>
                     </div>
-
                     <div class="lk-modal-footer-btns">
                         <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cancelar</button>
                         <button type="button" class="lk-btn-save" disabled="@guardandoOperacion" @onclick="GuardarFichaProductoAsync">
@@ -557,7 +553,6 @@
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
-
                 <div class="lk-modal-body">
                     @if (!string.IsNullOrEmpty(errorModalCategoria))
                     {
@@ -566,7 +561,6 @@
                             <span>@errorModalCategoria</span>
                         </div>
                     }
-
                     <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
                         <div style="flex:1;">
                             <label class="lk-field-label">
@@ -588,7 +582,6 @@
                             <span>@(categoriaEditando.Id == 0 ? "Agregar" : "Actualizar")</span>
                         </button>
                     </div>
-
                     <div class="lk-table-responsive" style="max-height:300px; overflow-y:auto;">
                         <table class="lk-table">
                             <thead>
@@ -649,13 +642,12 @@
                 <div class="lk-modal-header">
                     <div class="lk-modal-title">
                         <i class="bi bi-box-arrow-in-down"></i>
-                        <span>Ingreso de Mercancía por Local (Compras)</span>
+                        <span>Ingreso de Mercancía por Sede (Compras)</span>
                     </div>
                     <button type="button" class="lk-modal-close" @onclick="CerrarModals">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
-
                 <div class="lk-modal-body">
                     @if (!string.IsNullOrEmpty(errorModalCompra))
                     {
@@ -664,13 +656,13 @@
                             <span>@errorModalCompra</span>
                         </div>
                     }
-
                     <div class="lk-prod-form-grid">
                         <div>
-                            <label class="lk-field-label">Local Destino *</label>
+                            <label class="lk-field-label">Destino *</label>
                             <select class="lk-field-select" @bind="compraNueva.SucursalId">
                                 <option value="1">Local 2003 (Sede Principal)</option>
-                                <option value="2">Local 2039 (Sucursal)</option>
+                                <option value="2">Local 2039 (Sede Secundaria)</option>
+                                <option value="3">Bodega</option>
                             </select>
                         </div>
                         <div>
@@ -683,19 +675,17 @@
                         </div>
                         <div>
                             <label class="lk-field-label">Observaciones</label>
-                            <input type="text" class="lk-field-input" placeholder="Ej. Surtido inicial vitrina" @bind="compraNueva.Observaciones" />
+                            <input type="text" class="lk-field-input" placeholder="Ej. Surtido inicial bodega" @bind="compraNueva.Observaciones" />
                         </div>
-
                         <div class="span-2">
                             <label class="lk-field-label">Producto a surtir *</label>
                             <select class="lk-field-select" @bind="compraProductoId" @bind:after="AlCambiarProductoCompra">
                                 @foreach (var p in productos.Where(x => x.Activo))
                                 {
-                                    <option value="@p.Id">@p.Nombre (2003: @p.StockLocal1 | 2039: @p.StockLocal2)</option>
+                                    <option value="@p.Id">@p.Nombre (2003: @p.StockLocal1 | 2039: @p.StockLocal2 | Bodega: @p.StockBodega)</option>
                                 }
                             </select>
                         </div>
-
                         <div>
                             <label class="lk-field-label">Cantidad que ingresa *</label>
                             <input type="number" min="1" class="lk-field-input" @bind="compraCantidad" />
@@ -705,12 +695,11 @@
                             <input type="number" min="0" step="500" class="lk-field-input" @bind="compraCostoUnitario" />
                         </div>
                     </div>
-
                     <div class="lk-modal-footer-btns" style="margin-bottom:16px;">
                         <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cerrar</button>
                         <button type="button" class="lk-btn-save" style="background:#059669;" disabled="@guardandoOperacion" @onclick="EjecutarCompraAsync">
                             <i class="bi bi-check-lg"></i>
-                            <span>@(guardandoOperacion ? "Registrando..." : "Cargar Stock al Local")</span>
+                            <span>@(guardandoOperacion ? "Registrando..." : "Cargar Stock a Sede")</span>
                         </button>
                     </div>
 
@@ -725,7 +714,7 @@
                                         <tr>
                                             <th>Fecha</th>
                                             <th>Factura / Prov.</th>
-                                            <th>Local</th>
+                                            <th>Sede</th>
                                             <th class="text-right">Total</th>
                                             <th class="text-center">Estado</th>
                                         </tr>
@@ -768,7 +757,6 @@
 
 @code {
     private readonly CultureInfo culturaCo = new("es-CO");
-
     private List<ProductoDto> productos = new();
     private List<CategoriaDto> categorias = new();
 
@@ -847,7 +835,6 @@
     {
         if (!string.IsNullOrWhiteSpace(prod.CategoriaNombre))
             return prod.CategoriaNombre;
-
         return categorias.FirstOrDefault(c => c.Id == prod.CategoriaId)?.Nombre ?? "General";
     }
 
@@ -931,7 +918,6 @@
             errorModalCategoria = "Escribe el nombre de la categoría.";
             return;
         }
-
         try
         {
             guardandoOperacion = true;
@@ -982,7 +968,6 @@
             mensajeFeedback = "Crea primero un producto activo antes de ingresar stock.";
             return;
         }
-
         var seleccionado = prod ?? activos.First();
         compraProductoId = seleccionado.Id;
         compraCantidad = 10;
@@ -993,7 +978,6 @@
             NumeroFactura = $"FAC-{DateTime.Now:MMdd-HHmm}",
             Proveedor = "Proveedor Principal"
         };
-
         mostrarModalCompra = true;
         try
         {
@@ -1022,7 +1006,6 @@
             errorModalCompra = "La cantidad debe ser mayor a cero.";
             return;
         }
-
         guardandoOperacion = true;
         try
         {
@@ -1035,7 +1018,6 @@
                     CostoUnitario = compraCostoUnitario
                 }
             };
-
             var resultado = await InventarioService.RegistrarCompraAsync(compraNueva);
             if (resultado.Exito)
             {
@@ -1075,19 +1057,33 @@
         productos.FirstOrDefault(p => p.Id == trasladoProductoId);
 
     private int StockDisponibleOrigen =>
-        ProductoTrasladoActual == null ? 0 :
-        (trasladoOrigenId == 1 ? ProductoTrasladoActual.StockLocal1 : ProductoTrasladoActual.StockLocal2);
+        ProductoTrasladoActual == null ? 0 : trasladoOrigenId switch
+        {
+            1 => ProductoTrasladoActual.StockLocal1,
+            2 => ProductoTrasladoActual.StockLocal2,
+            3 => ProductoTrasladoActual.StockBodega,
+            _ => 0
+        };
 
     private void AbrirModalTraslado(ProductoDto? prod)
     {
         errorModalTraslado = null;
         var activos = productos.Where(p => p.Activo).ToList();
         if (!activos.Any()) return;
-
         var seleccionado = prod ?? activos.First();
         trasladoProductoId = seleccionado.Id;
-        trasladoOrigenId = seleccionado.StockLocal1 >= seleccionado.StockLocal2 ? 1 : 2;
-        trasladoDestinoId = trasladoOrigenId == 1 ? 2 : 1;
+
+        if (seleccionado.StockBodega > 0)
+        {
+            trasladoOrigenId = 3;
+            trasladoDestinoId = 1;
+        }
+        else
+        {
+            trasladoOrigenId = seleccionado.StockLocal1 >= seleccionado.StockLocal2 ? 1 : 2;
+            trasladoDestinoId = trasladoOrigenId == 1 ? 2 : 1;
+        }
+
         trasladoCantidad = 1;
         trasladoObservacion = "";
         mostrarModalTraslado = true;
@@ -1095,7 +1091,10 @@
 
     private void SincronizarDestino()
     {
-        trasladoDestinoId = trasladoOrigenId == 1 ? 2 : 1;
+        if (trasladoOrigenId == trasladoDestinoId)
+        {
+            trasladoDestinoId = trasladoOrigenId == 1 ? 2 : 1;
+        }
         ActualizarMaxTraslado();
     }
 
@@ -1108,6 +1107,11 @@
     private async Task EjecutarTrasladoAsync()
     {
         errorModalTraslado = null;
+        if (trasladoOrigenId == trasladoDestinoId)
+        {
+            errorModalTraslado = "El origen y el destino no pueden ser el mismo.";
+            return;
+        }
         guardandoOperacion = true;
         try
         {
@@ -1119,7 +1123,6 @@
                 trasladoCantidad,
                 usuario,
                 trasladoObservacion);
-
             if (resultado.Exito)
             {
                 mostrarModalTraslado = false;
@@ -1142,7 +1145,6 @@
     {
         errorModalProducto = null;
         LimpiarImagenSeleccionada();
-
         int primeraCatId = categorias.FirstOrDefault(c => c.Activa)?.Id ?? 0;
         productoEditando = new ProductoDto
         {
@@ -1157,13 +1159,11 @@
     {
         errorModalProducto = null;
         LimpiarImagenSeleccionada();
-
         int catId = prod.CategoriaId;
         if (catId == 0 && !string.IsNullOrWhiteSpace(prod.CategoriaNombre))
         {
             catId = categorias.FirstOrDefault(c => c.Nombre.Equals(prod.CategoriaNombre, StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
         }
-
         productoEditando = new ProductoDto
         {
             Id = prod.Id,
@@ -1174,6 +1174,7 @@
             ImagenUrl = prod.ImagenUrl,
             StockLocal1 = prod.StockLocal1,
             StockLocal2 = prod.StockLocal2,
+            StockBodega = prod.StockBodega,
             StockMinimo = prod.StockMinimo,
             CostoAdquisicion = prod.CostoAdquisicion,
             PrecioDetal = prod.PrecioDetal,
@@ -1189,17 +1190,14 @@
         errorModalProducto = null;
         var file = e.File;
         if (file is null) return;
-
         if (file.Size > 2 * 1024 * 1024)
         {
             errorModalProducto = "La imagen no debe superar los 2 MB.";
             return;
         }
-
         using var stream = file.OpenReadStream(2 * 1024 * 1024);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
-
         imagenBytes = ms.ToArray();
         imagenNombreArchivo = file.Name;
         imagenContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType;
@@ -1217,42 +1215,35 @@
     private async Task GuardarFichaProductoAsync()
     {
         errorModalProducto = null;
-
         if (string.IsNullOrWhiteSpace(productoEditando.Nombre))
         {
             errorModalProducto = "El nombre del producto es obligatorio.";
             return;
         }
-
         if (productoEditando.CategoriaId <= 0)
         {
             errorModalProducto = "Selecciona una categoría válida.";
             return;
         }
-
         if (productoEditando.PrecioDetal <= 0 || productoEditando.PrecioPorMayor <= 0)
         {
             errorModalProducto = "Los precios al detal y al por mayor deben ser mayores a cero.";
             return;
         }
-
         if (productoEditando.StockMinimo <= 0)
         {
             errorModalProducto = "Debes seleccionar un stock mínimo mayor a 0.";
             return;
         }
-
         var cat = categorias.FirstOrDefault(c => c.Id == productoEditando.CategoriaId);
         if (cat != null)
         {
             productoEditando.CategoriaNombre = cat.Nombre;
         }
-
         try
         {
             guardandoOperacion = true;
             bool esNuevo = productoEditando.Id == 0;
-
             if (imagenBytes is not null && !string.IsNullOrWhiteSpace(imagenNombreArchivo))
             {
                 using var imgStream = new MemoryStream(imagenBytes);
@@ -1266,7 +1257,6 @@
             {
                 await InventarioService.GuardarProductoAsync(productoEditando);
             }
-
             mostrarModalProducto = false;
             esFeedbackError = false;
             mensajeFeedback = esNuevo

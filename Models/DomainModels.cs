@@ -63,9 +63,10 @@ public class ProductoDto
     public string CategoriaNombre { get; set; } = string.Empty;
     public string ImagenUrl { get; set; } = string.Empty;
 
-    // Inventario separado por local a partir de un catálogo único
+    // Inventario separado por sucursal a partir de un catálogo único
     public int StockLocal1 { get; set; }
     public int StockLocal2 { get; set; }
+    public int StockBodega { get; set; }
     public int StockMinimo { get; set; } = 5; // Para alertas de stock crítico
 
     // Estructura de costos y multi-precio
@@ -78,7 +79,7 @@ public class ProductoDto
     public int DiasSinMovimiento { get; set; } // Para detectar productos estancados
 
     // --- FÓRMULAS AUTOMÁTICAS (Se calculan solas en pantalla) ---
-    public int StockTotal => StockLocal1 + StockLocal2;
+    public int StockTotal => StockLocal1 + StockLocal2 + StockBodega;
     public decimal GananciaUnitariaDetal => PrecioDetal - CostoAdquisicion;
     public decimal GananciaUnitariaMayor => PrecioPorMayor - CostoAdquisicion;
 
@@ -88,11 +89,12 @@ public class ProductoDto
     public decimal MargenMayorPorcentaje => PrecioPorMayor > 0
         ? Math.Round((GananciaUnitariaMayor / PrecioPorMayor) * 100, 1) : 0;
 
-    // Devuelve el stock según la sede que se esté consultando (1, 2 o Consolidado)
+    // Devuelve el stock según la sede que se esté consultando (1=Local 2003, 2=Local 2039, 3=Bodega o Consolidado)
     public int ObtenerStockPorSede(int? sedeId) => sedeId switch
     {
         1 => StockLocal1,
         2 => StockLocal2,
+        3 => StockBodega,
         _ => StockTotal
     };
 }

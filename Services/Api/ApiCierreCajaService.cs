@@ -33,6 +33,19 @@ public class ApiCierreCajaService : ICierreCajaService
         }
     }
 
+    private static DateTime ConvertirALocal(DateTime fechaApi)
+    {
+        if (fechaApi == default)
+            return DateTime.Now;
+
+        return fechaApi.Kind switch
+        {
+            DateTimeKind.Utc => fechaApi.ToLocalTime(),
+            DateTimeKind.Unspecified => DateTime.SpecifyKind(fechaApi, DateTimeKind.Utc).ToLocalTime(),
+            _ => fechaApi
+        };
+    }
+
     public async Task RegistrarGastoAsync(GastoOperativoDto gasto)
     {
         if (string.IsNullOrWhiteSpace(gasto.Concepto))
@@ -121,10 +134,14 @@ public class ApiCierreCajaService : ICierreCajaService
 
                 string sedeRealNombre = sedeRealId == 2 ? "Local 2039" : "Local 2003";
 
+                DateTime fechaCruda = g.Fecha != default
+                    ? g.Fecha
+                    : (g.FechaHora != default ? g.FechaHora : DateTime.UtcNow);
+
                 return new GastoOperativoDto
                 {
                     Id = g.Id,
-                    Fecha = g.Fecha != default ? g.Fecha : (g.FechaHora != default ? g.FechaHora : DateTime.Now),
+                    Fecha = ConvertirALocal(fechaCruda),
                     SedeId = sedeRealId,
                     SedeNombre = sedeRealNombre,
                     Concepto = concepto,
@@ -137,6 +154,12 @@ public class ApiCierreCajaService : ICierreCajaService
         if (sedeId.HasValue && sedeId.Value > 0)
         {
             resultado = resultado.Where(g => g.SedeId == sedeId.Value);
+        }
+
+        if (fecha.HasValue)
+        {
+            DateTime diaBuscado = fecha.Value.Date;
+            resultado = resultado.Where(g => g.Fecha.Date == diaBuscado);
         }
 
         return resultado

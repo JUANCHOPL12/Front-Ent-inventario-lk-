@@ -133,19 +133,31 @@ public class ApiInventarioService : IInventarioService
 
         int stockLocal1 = 0;
         int stockLocal2 = 0;
+        int stockBodega = 0;
 
         if (p.Stocks is not null)
         {
             foreach (var st in p.Stocks)
             {
-                if (st.SucursalId == 2 ||
-                    (!string.IsNullOrWhiteSpace(st.SucursalNombre) && st.SucursalNombre.Contains("2039")))
+                if (st.SucursalId == 1 ||
+                    (!string.IsNullOrWhiteSpace(st.SucursalNombre) &&
+                     (st.SucursalNombre.Contains("2003", StringComparison.OrdinalIgnoreCase) ||
+                      st.SucursalNombre.Contains("Principal", StringComparison.OrdinalIgnoreCase))))
+                {
+                    stockLocal1 += st.CantidadActual;
+                }
+                else if (st.SucursalId == 2 ||
+                         (!string.IsNullOrWhiteSpace(st.SucursalNombre) &&
+                          (st.SucursalNombre.Contains("2039", StringComparison.OrdinalIgnoreCase) ||
+                           st.SucursalNombre.Contains("Secundaria", StringComparison.OrdinalIgnoreCase))))
                 {
                     stockLocal2 += st.CantidadActual;
                 }
-                else
+                else if (st.SucursalId == 3 ||
+                         (!string.IsNullOrWhiteSpace(st.SucursalNombre) &&
+                          st.SucursalNombre.Contains("Bodega", StringComparison.OrdinalIgnoreCase)))
                 {
-                    stockLocal1 += st.CantidadActual;
+                    stockBodega += st.CantidadActual;
                 }
             }
         }
@@ -168,6 +180,7 @@ public class ApiInventarioService : IInventarioService
             ImagenUrl = imagenCompleta,
             StockLocal1 = stockLocal1,
             StockLocal2 = stockLocal2,
+            StockBodega = stockBodega,
             StockMinimo = p.StockMinimo,
             CostoAdquisicion = p.CostoAdquisicion,
             PrecioDetal = p.PrecioDetal,
@@ -227,7 +240,7 @@ public class ApiInventarioService : IInventarioService
     }
 
     // =========================================================================
-    // 3. TRASLADOS ENTRE LOCALES -> /api/Traslado
+    // 3. TRASLADOS ENTRE LOCALES Y BODEGA -> /api/Traslado
     // =========================================================================
     public async Task<(bool Exito, string Mensaje)> RegistrarTrasladoAsync(
         int productoId,
@@ -238,7 +251,7 @@ public class ApiInventarioService : IInventarioService
         string observacion)
     {
         if (sedeOrigenId == sedeDestinoId)
-            return (false, "El local de origen y el de destino no pueden ser el mismo.");
+            return (false, "El origen y el destino no pueden ser el mismo.");
 
         if (cantidad <= 0)
             return (false, "La cantidad a trasladar debe ser mayor a cero.");
@@ -267,7 +280,7 @@ public class ApiInventarioService : IInventarioService
                 return (false, $"Error {(int)response.StatusCode} al trasladar: {body}");
 
             NotificarCambio();
-            return (true, "Traslado registrado y stock actualizado en ambos locales.");
+            return (true, "Traslado registrado y stock actualizado correctamente.");
         }
         catch (Exception ex)
         {
@@ -291,6 +304,17 @@ public class ApiInventarioService : IInventarioService
         {
             if (t.Detalles is not null && t.Detalles.Count > 0)
             {
+                string origen = t.SucursalOrigenNombre ?? string.Empty;
+                string destino = t.SucursalDestinoNombre ?? string.Empty;
+
+                int sedeOrigenId = origen.Contains("Bodega", StringComparison.OrdinalIgnoreCase) ? 3
+                    : (origen.Contains("2039", StringComparison.OrdinalIgnoreCase) || origen.Contains("Secundaria", StringComparison.OrdinalIgnoreCase)) ? 2
+                    : 1;
+
+                int sedeDestinoId = destino.Contains("Bodega", StringComparison.OrdinalIgnoreCase) ? 3
+                    : (destino.Contains("2039", StringComparison.OrdinalIgnoreCase) || destino.Contains("Secundaria", StringComparison.OrdinalIgnoreCase)) ? 2
+                    : 1;
+
                 foreach (var det in t.Detalles)
                 {
                     resultado.Add(new TrasladoDto
@@ -299,10 +323,10 @@ public class ApiInventarioService : IInventarioService
                         Fecha = t.FechaHora,
                         ProductoId = det.ProductoId,
                         ProductoNombre = det.ProductoNombre ?? $"Producto #{det.ProductoId}",
-                        SedeOrigenId = t.SucursalOrigenNombre?.Contains("2039") == true ? 2 : 1,
-                        SedeOrigenNombre = t.SucursalOrigenNombre ?? "Local 2003",
-                        SedeDestinoId = t.SucursalDestinoNombre?.Contains("2039") == true ? 2 : 1,
-                        SedeDestinoNombre = t.SucursalDestinoNombre ?? "Local 2039",
+                        SedeOrigenId = sedeOrigenId,
+                        SedeOrigenNombre = string.IsNullOrWhiteSpace(origen) ? "Local 2003" : origen,
+                        SedeDestinoId = sedeDestinoId,
+                        SedeDestinoNombre = string.IsNullOrWhiteSpace(destino) ? "Local 2039" : destino,
                         Cantidad = det.Cantidad,
                         UsuarioResponsable = t.UsuarioNombre ?? "Sistema",
                         Observacion = t.Observacion ?? string.Empty
@@ -315,7 +339,7 @@ public class ApiInventarioService : IInventarioService
     }
 
     // =========================================================================
-    // 4. COMPRAS / INGRESO DE STOCK POR LOCAL -> /api/Compras
+    // 4. COMPRAS / INGRESO DE STOCK POR SEDE -> /api/Compras
     // =========================================================================
     public async Task<(bool Exito, string Mensaje)> RegistrarCompraAsync(CompraRegistroDto compra)
     {
@@ -353,7 +377,12 @@ public class ApiInventarioService : IInventarioService
                 return (false, $"Error {(int)response.StatusCode} al registrar ingreso/compra: {body}");
 
             NotificarCambio();
-            string nombreLocal = compra.SucursalId == 2 ? "Local 2039" : "Local 2003";
+            string nombreLocal = compra.SucursalId switch
+            {
+                2 => "Local 2039",
+                3 => "Bodega",
+                _ => "Local 2003"
+            };
             return (true, $"Ingreso registrado y stock sumado en {nombreLocal}.");
         }
         catch (Exception ex)
