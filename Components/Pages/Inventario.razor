@@ -6,9 +6,7 @@
 @using TecnologiaDigitalLK.Services.Interfaces
 @inject IInventarioService InventarioService
 @inject IUserSessionService SessionService
-
 <PageTitle>Inventario & Traslados - Tecnología Digital LK</PageTitle>
-
 <div class="lk-inv-container">
     <!-- 1. ENCABEZADO Y BOTONES DE ACCIÓN -->
     <div class="lk-inv-header">
@@ -47,13 +45,11 @@
             </div>
         }
     </div>
-
     <!-- NOTIFICACIÓN DE CONFIRMACIÓN / ERROR -->
     <LkAlert Mensaje="@mensajeFeedback"
              Titulo="@(esFeedbackError ? "Atención" : "Operación exitosa")"
              Tipo="@(esFeedbackError ? "danger" : "success")"
              OnCerrar="() => mensajeFeedback = null" />
-
     <!-- 2. BARRA DE FILTROS RÁPIDOS -->
     <div class="lk-filter-bar">
         <div class="lk-search-box">
@@ -98,7 +94,6 @@
             </button>
         </div>
     </div>
-
     <!-- 3. TABLA DISTRIBUIDA DE PRODUCTOS -->
     <div class="lk-table-card">
         <div class="lk-table-responsive">
@@ -328,7 +323,6 @@
             }
         </div>
     </div>
-
     <!-- =========================================================
          MODAL 1: TRASLADO ENTRE LOCALES Y BODEGA
          ========================================================= -->
@@ -350,7 +344,6 @@
                              Titulo="No se pudo realizar el traslado"
                              Tipo="danger"
                              OnCerrar="() => errorModalTraslado = null" />
-
                     <div>
                         <label class="lk-field-label">Producto a trasladar</label>
                         <select class="lk-field-select" @bind="trasladoProductoId" @bind:after="ActualizarMaxTraslado">
@@ -406,7 +399,6 @@
             </div>
         </div>
     }
-
     <!-- =========================================================
          MODAL 2: FICHA TÉCNICA (NUEVO / EDITAR PRODUCTO)
          ========================================================= -->
@@ -428,7 +420,6 @@
                              Titulo="No se pudo guardar el producto"
                              Tipo="danger"
                              OnCerrar="() => errorModalProducto = null" />
-
                     <div class="lk-prod-form-grid">
                         <div>
                             <label class="lk-field-label">Código / SKU (Generado por sistema)</label>
@@ -495,21 +486,21 @@
                         </div>
                         <div>
                             <label class="lk-field-label">Costo Adquisición ($) *</label>
-                            <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.CostoAdquisicion" @bind:event="oninput" />
+                            <LkMoneyInput @bind-Value="productoEditando.CostoAdquisicion" />
                         </div>
                         <div>
                             <label class="lk-field-label">
                                 Precio Detal ($) *
                                 <span class="lk-margin-pill margin-detal">+@productoEditando.MargenDetalPorcentaje%</span>
                             </label>
-                            <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.PrecioDetal" @bind:event="oninput" />
+                            <LkMoneyInput @bind-Value="productoEditando.PrecioDetal" />
                         </div>
                         <div>
                             <label class="lk-field-label">
                                 Precio Por Mayor ($) *
                                 <span class="lk-margin-pill margin-mayor">+@productoEditando.MargenMayorPorcentaje%</span>
                             </label>
-                            <input type="number" min="0" step="500" class="lk-field-input" @bind="productoEditando.PrecioPorMayor" @bind:event="oninput" />
+                            <LkMoneyInput @bind-Value="productoEditando.PrecioPorMayor" />
                         </div>
                     </div>
                     <div class="lk-modal-footer-btns">
@@ -523,7 +514,6 @@
             </div>
         </div>
     }
-
     <!-- =========================================================
          MODAL 3: GESTIÓN DE CATEGORÍAS
          ========================================================= -->
@@ -545,7 +535,6 @@
                              Titulo="No se pudo guardar la categoría"
                              Tipo="danger"
                              OnCerrar="() => errorModalCategoria = null" />
-
                     <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
                         <div style="flex:1;">
                             <label class="lk-field-label">
@@ -616,7 +605,6 @@
             </div>
         </div>
     }
-
     <!-- =========================================================
          MODAL 4: INGRESO DE STOCK POR SEDE (/api/Compras)
          ========================================================= -->
@@ -638,7 +626,6 @@
                              Titulo="No se pudo registrar la compra"
                              Tipo="danger"
                              OnCerrar="() => errorModalCompra = null" />
-
                     <div class="lk-prod-form-grid">
                         <div>
                             <label class="lk-field-label">Destino *</label>
@@ -675,7 +662,7 @@
                         </div>
                         <div>
                             <label class="lk-field-label">Costo Unitario ($) *</label>
-                            <input type="number" min="0" step="500" class="lk-field-input" @bind="compraCostoUnitario" />
+                            <LkMoneyInput @bind-Value="compraCostoUnitario" />
                         </div>
                     </div>
                     <div class="lk-modal-footer-btns" style="margin-bottom:16px;">
@@ -736,24 +723,20 @@
         </div>
     }
 </div>
-
 @code {
     private readonly CultureInfo culturaCo = new("es-CO");
     private List<ProductoDto> productos = new();
     private List<CategoriaDto> categorias = new();
-
     // Filtros
     private string textoBusqueda = "";
     private int categoriaIdSeleccionada = 0;
     private bool mostrarActivos = true;
     private int paginaActual = 1;
     private const int TamanoPagina = 6;
-
     // Feedback
     private string? mensajeFeedback;
     private bool esFeedbackError;
     private bool guardandoOperacion;
-
     // Modal Traslado
     private bool mostrarModalTraslado;
     private int trasladoProductoId;
@@ -762,7 +745,6 @@
     private int trasladoCantidad = 1;
     private string trasladoObservacion = "";
     private string? errorModalTraslado;
-
     // Modal Producto
     private bool mostrarModalProducto;
     private ProductoDto productoEditando = new();
@@ -770,12 +752,10 @@
     private byte[]? imagenBytes;
     private string? imagenNombreArchivo;
     private string? imagenContentType;
-
     // Modal Categorías
     private bool mostrarModalCategorias;
     private CategoriaDto categoriaEditando = new();
     private string? errorModalCategoria;
-
     // Modal Compras (Ingreso de Stock)
     private bool mostrarModalCompra;
     private CompraRegistroDto compraNueva = new();
@@ -784,14 +764,12 @@
     private decimal compraCostoUnitario;
     private string? errorModalCompra;
     private List<CompraResumenDto> historialCompras = new();
-
     protected override async Task OnInitializedAsync()
     {
         SessionService.OnChange += RefrescarVista;
         InventarioService.OnInventarioChanged += AlCambiarInventario;
         await CargarDatosAsync();
     }
-
     private async Task CargarDatosAsync()
     {
         try
@@ -806,23 +784,18 @@
             mensajeFeedback = ex.Message;
         }
     }
-
     private void AlCambiarInventario() => _ = CargarDatosAsync();
     private void RefrescarVista() => InvokeAsync(StateHasChanged);
-
     private string FormatearCop(decimal valor) =>
         "$" + valor.ToString("#,##0", culturaCo);
-
     private string ObtenerNombreCategoria(ProductoDto prod)
     {
         if (!string.IsNullOrWhiteSpace(prod.CategoriaNombre))
             return prod.CategoriaNombre;
         return categorias.FirstOrDefault(c => c.Id == prod.CategoriaId)?.Nombre ?? "General";
     }
-
     private int TotalActivos => productos.Count(p => p.Activo);
     private int TotalInactivos => productos.Count(p => !p.Activo);
-
     private List<ProductoDto> ProductosFiltrados =>
         productos
             .Where(p => p.Activo == mostrarActivos)
@@ -831,29 +804,23 @@
                         p.Nombre.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase) ||
                         p.Codigo.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase))
             .ToList();
-
     private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(ProductosFiltrados.Count / (double)TamanoPagina));
-
     private List<ProductoDto> ProductosPaginados =>
         ProductosFiltrados
             .Skip((paginaActual - 1) * TamanoPagina)
             .Take(TamanoPagina)
             .ToList();
-
     private void ReiniciarPaginacion() => paginaActual = 1;
-
     private void LimpiarBusqueda()
     {
         textoBusqueda = "";
         paginaActual = 1;
     }
-
     private void CambiarFiltroEstado(bool activos)
     {
         mostrarActivos = activos;
         paginaActual = 1;
     }
-
     private async Task AlternarEstadoProductoAsync(ProductoDto prod)
     {
         try
@@ -871,7 +838,6 @@
             mensajeFeedback = ex.Message;
         }
     }
-
     // --- Lógica Modal Categorías ---
     private void AbrirModalCategorias()
     {
@@ -879,19 +845,16 @@
         categoriaEditando = new CategoriaDto { Activa = true };
         mostrarModalCategorias = true;
     }
-
     private void SeleccionarCategoriaEditar(CategoriaDto cat)
     {
         errorModalCategoria = null;
         categoriaEditando = new CategoriaDto { Id = cat.Id, Nombre = cat.Nombre, Activa = cat.Activa };
     }
-
     private void CancelarEdicionCategoria()
     {
         errorModalCategoria = null;
         categoriaEditando = new CategoriaDto { Activa = true };
     }
-
     private async Task GuardarCategoriaAsync()
     {
         errorModalCategoria = null;
@@ -900,7 +863,6 @@
             errorModalCategoria = "Escribe el nombre de la categoría.";
             return;
         }
-
         try
         {
             guardandoOperacion = true;
@@ -921,7 +883,6 @@
             guardandoOperacion = false;
         }
     }
-
     private async Task AlternarEstadoCategoriaAsync(CategoriaDto cat)
     {
         errorModalCategoria = null;
@@ -939,7 +900,6 @@
             errorModalCategoria = ex.Message;
         }
     }
-
     // --- Lógica Modal Compras (Ingreso de Stock) ---
     private async Task AbrirModalCompraAsync(ProductoDto? prod)
     {
@@ -951,7 +911,6 @@
             mensajeFeedback = "Crea primero un producto activo antes de ingresar stock.";
             return;
         }
-
         var seleccionado = prod ?? activos.First();
         compraProductoId = seleccionado.Id;
         compraCantidad = 10;
@@ -963,7 +922,6 @@
             Proveedor = "Proveedor Principal"
         };
         mostrarModalCompra = true;
-
         try
         {
             historialCompras = await InventarioService.ObtenerComprasAsync();
@@ -973,7 +931,6 @@
             historialCompras = new();
         }
     }
-
     private void AlCambiarProductoCompra()
     {
         var prod = productos.FirstOrDefault(p => p.Id == compraProductoId);
@@ -982,7 +939,6 @@
             compraCostoUnitario = prod.CostoAdquisicion;
         }
     }
-
     private async Task EjecutarCompraAsync()
     {
         errorModalCompra = null;
@@ -991,7 +947,6 @@
             errorModalCompra = "La cantidad debe ser mayor a cero.";
             return;
         }
-
         guardandoOperacion = true;
         try
         {
@@ -1004,7 +959,6 @@
                     CostoUnitario = compraCostoUnitario
                 }
             };
-
             var resultado = await InventarioService.RegistrarCompraAsync(compraNueva);
             if (resultado.Exito)
             {
@@ -1022,7 +976,6 @@
             guardandoOperacion = false;
         }
     }
-
     private async Task AnularCompraHistorialAsync(int compraId)
     {
         errorModalCompra = null;
@@ -1038,11 +991,9 @@
             errorModalCompra = res.Mensaje;
         }
     }
-
     // --- Lógica Modal Traslados ---
     private ProductoDto? ProductoTrasladoActual =>
         productos.FirstOrDefault(p => p.Id == trasladoProductoId);
-
     private int StockDisponibleOrigen =>
         ProductoTrasladoActual == null ? 0 : trasladoOrigenId switch
         {
@@ -1051,13 +1002,11 @@
             3 => ProductoTrasladoActual.StockBodega,
             _ => 0
         };
-
     private void AbrirModalTraslado(ProductoDto? prod)
     {
         errorModalTraslado = null;
         var activos = productos.Where(p => p.Activo).ToList();
         if (!activos.Any()) return;
-
         var seleccionado = prod ?? activos.First();
         trasladoProductoId = seleccionado.Id;
         if (seleccionado.StockBodega > 0)
@@ -1074,7 +1023,6 @@
         trasladoObservacion = "";
         mostrarModalTraslado = true;
     }
-
     private void SincronizarDestino()
     {
         if (trasladoOrigenId == trasladoDestinoId)
@@ -1083,13 +1031,11 @@
         }
         ActualizarMaxTraslado();
     }
-
     private void ActualizarMaxTraslado()
     {
         if (trasladoCantidad > StockDisponibleOrigen)
             trasladoCantidad = Math.Max(1, StockDisponibleOrigen);
     }
-
     private async Task EjecutarTrasladoAsync()
     {
         errorModalTraslado = null;
@@ -1098,7 +1044,6 @@
             errorModalTraslado = "El origen y el destino no pueden ser el mismo.";
             return;
         }
-
         guardandoOperacion = true;
         try
         {
@@ -1110,7 +1055,6 @@
                 trasladoCantidad,
                 usuario,
                 trasladoObservacion);
-
             if (resultado.Exito)
             {
                 mostrarModalTraslado = false;
@@ -1127,7 +1071,6 @@
             guardandoOperacion = false;
         }
     }
-
     // --- Lógica Modal Nuevo / Editar Producto ---
     private void AbrirModalNuevoProducto()
     {
@@ -1142,7 +1085,6 @@
         };
         mostrarModalProducto = true;
     }
-
     private void AbrirModalEditarProducto(ProductoDto prod)
     {
         errorModalProducto = null;
@@ -1172,7 +1114,6 @@
         };
         mostrarModalProducto = true;
     }
-
     private async Task SeleccionarImagenProductoAsync(InputFileChangeEventArgs e)
     {
         errorModalProducto = null;
@@ -1183,7 +1124,6 @@
             errorModalProducto = "La imagen no debe superar los 2 MB.";
             return;
         }
-
         using var stream = file.OpenReadStream(2 * 1024 * 1024);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
@@ -1192,7 +1132,6 @@
         imagenContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType;
         productoEditando.ImagenUrl = $"data:{imagenContentType};base64,{Convert.ToBase64String(imagenBytes)}";
     }
-
     private void LimpiarImagenSeleccionada()
     {
         imagenBytes = null;
@@ -1200,7 +1139,6 @@
         imagenContentType = null;
         productoEditando.ImagenUrl = "";
     }
-
     private async Task GuardarFichaProductoAsync()
     {
         errorModalProducto = null;
@@ -1224,13 +1162,11 @@
             errorModalProducto = "Debes seleccionar un stock mínimo mayor a 0.";
             return;
         }
-
         var cat = categorias.FirstOrDefault(c => c.Id == productoEditando.CategoriaId);
         if (cat != null)
         {
             productoEditando.CategoriaNombre = cat.Nombre;
         }
-
         try
         {
             guardandoOperacion = true;
@@ -1248,7 +1184,6 @@
             {
                 await InventarioService.GuardarProductoAsync(productoEditando);
             }
-
             mostrarModalProducto = false;
             esFeedbackError = false;
             mensajeFeedback = esNuevo
@@ -1264,7 +1199,6 @@
             guardandoOperacion = false;
         }
     }
-
     private void CerrarModals()
     {
         mostrarModalTraslado = false;
@@ -1272,7 +1206,6 @@
         mostrarModalCategorias = false;
         mostrarModalCompra = false;
     }
-
     public void Dispose()
     {
         SessionService.OnChange -= RefrescarVista;

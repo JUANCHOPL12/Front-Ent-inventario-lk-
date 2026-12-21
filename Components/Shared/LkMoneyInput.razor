@@ -1,0 +1,39 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+
+<input type="text"
+       inputmode="numeric"
+       class="@Class"
+       placeholder="@Placeholder"
+       value="@TextoFormateado"
+       @oninput="AlEscribir"
+       disabled="@Disabled" />
+
+@code {
+    private static readonly CultureInfo CulturaCo = new("es-CO");
+
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public EventCallback<decimal> ValueChanged { get; set; }
+    [Parameter] public string Class { get; set; } = "lk-field-input";
+    [Parameter] public string Placeholder { get; set; } = "0";
+    [Parameter] public bool Disabled { get; set; }
+
+    private string TextoFormateado => Value == 0 ? "" : Value.ToString("#,##0", CulturaCo);
+
+    private async Task AlEscribir(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? "";
+        var soloDigitos = Regex.Replace(raw, @"[^\d]", "");
+
+        if (decimal.TryParse(soloDigitos, NumberStyles.None, CultureInfo.InvariantCulture, out var numero))
+        {
+            Value = numero;
+        }
+        else
+        {
+            Value = 0;
+        }
+
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

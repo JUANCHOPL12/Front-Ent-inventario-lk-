@@ -218,12 +218,8 @@
 
                                 <!-- Campo Editable de Precio Final (Negociación Controlada) -->
                                 <div class="lk-price-edit-box" title="Editar precio unitario acordado con el cliente">
-                                    <input type="number"
-                                           step="500"
-                                           min="0"
-                                           class="lk-price-input @(item.EsDebajoDelCosto ? "input-invalid" : "")"
-                                           @bind="item.PrecioFinalUnitario"
-                                           @bind:event="oninput" />
+                                    <LkMoneyInput Class="@($"lk-price-input {(item.EsDebajoDelCosto ? "input-invalid" : "")}")"
+                                                  @bind-Value="item.PrecioFinalUnitario" />
                                 </div>
 
                                 <!-- Eliminar ítem -->

@@ -183,12 +183,9 @@
                     <label class="lk-form-label">Monto ($):</label>
                     <div class="lk-money-input-group">
                         <span class="lk-money-prefix">$</span>
-                        <input type="number"
-                               min="0"
-                               step="500"
-                               class="lk-money-field"
-                               placeholder="Ingrese el monto"
-                               @bind="nuevoGastoMonto" />
+                        <LkMoneyInput Class="lk-money-field"
+                                      Placeholder="Ingrese el monto"
+                                      @bind-Value="nuevoGastoMonto" />
                     </div>
                 </div>
 
@@ -327,7 +324,7 @@
     // Formulario de Gastos (alineado a la API: descripcion + monto)
     private int sedeNuevoGastoId = 1;
     private string nuevoGastoConcepto = "";
-    private decimal? nuevoGastoMonto;
+    private decimal nuevoGastoMonto;
     private string? errorFormularioGasto;
     private string? mensajeErrorGeneral;
     private string? mensajeFeedback;
@@ -428,7 +425,7 @@
             return;
         }
 
-        if (nuevoGastoMonto is null || nuevoGastoMonto <= 0)
+        if (nuevoGastoMonto <= 0)
         {
             errorFormularioGasto = "Ingresa un monto válido mayor a $0.";
             return;
@@ -448,14 +445,14 @@
                 SedeNombre = nombreSede,
                 UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
                 Concepto = nuevoGastoConcepto.Trim(),
-                Monto = nuevoGastoMonto.Value,
+                Monto = nuevoGastoMonto,
                 RegistradoPor = SessionService.UsuarioActual?.NombreCompleto ?? "Administración"
             };
 
             await CierreCajaService.RegistrarGastoAsync(gasto);
 
             nuevoGastoConcepto = "";
-            nuevoGastoMonto = null;
+            nuevoGastoMonto = 0;
             mensajeFeedback = $"Gasto registrado por {FormatearCop(gasto.Monto)} en {nombreSede}.";
 
             await CargarDatosJornadaAsync();
