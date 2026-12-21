@@ -56,19 +56,11 @@ public class ApiCierreCajaService : ICierreCajaService
 
         AdjuntarToken();
 
-        string descripcion = string.IsNullOrWhiteSpace(gasto.CategoriaGasto)
-            ? gasto.Concepto.Trim()
-            : $"[{gasto.CategoriaGasto.Trim()}] {gasto.Concepto.Trim()}";
-
-        int sucursalId = gasto.SedeId > 0
-            ? gasto.SedeId
-            : (_session.UsuarioActual?.SedeId ?? 1);
-
-        var payload = new
+        // Payload exacto del Swagger: { "descripcion": "string", "monto": 1 }
+        var payload = new CrearGastoRequestDto
         {
-            sucursalId,
-            descripcion,
-            monto = gasto.Monto
+            Descripcion = gasto.Concepto.Trim(),
+            Monto = gasto.Monto
         };
 
         var response = await _http.PostAsJsonAsync("api/Gasto", payload);
@@ -112,16 +104,7 @@ public class ApiCierreCajaService : ICierreCajaService
             .Where(g => g.Activo != false)
             .Select(g =>
             {
-                string rawDesc = g.Descripcion ?? g.Concepto ?? "Gasto operativo";
-                string categoria = "Operativo";
-                string concepto = rawDesc;
-
-                if (rawDesc.StartsWith("[") && rawDesc.Contains("]"))
-                {
-                    int fin = rawDesc.IndexOf(']');
-                    categoria = rawDesc.Substring(1, fin - 1).Trim();
-                    concepto = rawDesc.Substring(fin + 1).Trim();
-                }
+                string concepto = g.Descripcion ?? g.Concepto ?? "Gasto operativo";
 
                 int sedeRealId = g.SucursalId > 0
                     ? g.SucursalId
@@ -132,7 +115,9 @@ public class ApiCierreCajaService : ICierreCajaService
                         ? 2
                         : 1;
 
-                string sedeRealNombre = sedeRealId == 2 ? "Local 2039" : "Local 2003";
+                string sedeRealNombre = !string.IsNullOrWhiteSpace(g.SucursalNombre)
+                    ? g.SucursalNombre
+                    : (sedeRealId == 2 ? "Local 2039" : "Local 2003");
 
                 DateTime fechaCruda = g.Fecha != default
                     ? g.Fecha
@@ -145,9 +130,9 @@ public class ApiCierreCajaService : ICierreCajaService
                     SedeId = sedeRealId,
                     SedeNombre = sedeRealNombre,
                     Concepto = concepto,
-                    CategoriaGasto = categoria,
                     Monto = g.Monto,
-                    RegistradoPor = g.UsuarioNombre ?? "Sistema"
+                    RegistradoPor = g.UsuarioNombre ?? "Sistema",
+                    Activo = g.Activo ?? true
                 };
             });
 

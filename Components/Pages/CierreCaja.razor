@@ -186,18 +186,6 @@
                 </div>
 
                 <div class="lk-form-row">
-                    <label class="lk-form-label">Categoría:</label>
-                    <select class="lk-form-control" @bind="nuevoGastoCategoria">
-                        <option value="">Selecciona una categoría</option>
-                        <option value="Domicilios">Domicilios</option>
-                        <option value="Insumos">Insumos</option>
-                        <option value="Cafetería">Cafetería</option>
-                        <option value="Servicios">Servicios</option>
-                        <option value="Mantenimiento">Mantenimiento</option>
-                    </select>
-                </div>
-
-                <div class="lk-form-row">
                     <label class="lk-form-label">Monto ($):</label>
                     <div class="lk-money-input-group">
                         <span class="lk-money-prefix">$</span>
@@ -235,7 +223,7 @@
                         <tr>
                             <th class="text-center">#</th>
                             <th>Concepto</th>
-                            <th>Categoría</th>
+                            <th>Usuario</th>
                             <th>Local</th>
                             <th class="text-right">Monto</th>
                             <th class="text-center">Fecha</th>
@@ -258,9 +246,7 @@
                                 <tr>
                                     <td class="text-center fw-bold">@(indice++)</td>
                                     <td class="fw-semibold text-dark">@gasto.Concepto</td>
-                                    <td>
-                                        <span class="lk-cat-tag">@gasto.CategoriaGasto</span>
-                                    </td>
+                                    <td>@gasto.RegistradoPor</td>
                                     <td>@(gasto.SedeId == 1 ? "Local 2003" : "Local 2039")</td>
                                     <td class="text-right lk-amount-red">@FormatearCop(gasto.Monto)</td>
                                     <td class="text-center text-muted">@gasto.Fecha.ToString("dd/MM/yyyy")</td>
@@ -344,10 +330,9 @@
     private List<VentaDto> ventasJornada = new();
     private List<GastoOperativoDto> gastosJornada = new();
 
-    // Formulario de Gastos
+    // Formulario de Gastos (alineado a la API: descripcion + monto)
     private int sedeNuevoGastoId = 1;
     private string nuevoGastoConcepto = "";
-    private string nuevoGastoCategoria = "";
     private decimal? nuevoGastoMonto;
     private string? errorFormularioGasto;
     private string? mensajeFeedback;
@@ -439,12 +424,6 @@
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(nuevoGastoCategoria))
-        {
-            errorFormularioGasto = "Selecciona una categoría de gasto.";
-            return;
-        }
-
         if (nuevoGastoMonto is null || nuevoGastoMonto <= 0)
         {
             errorFormularioGasto = "Ingresa un monto válido mayor a $0.";
@@ -463,7 +442,6 @@
             SedeNombre = nombreSede,
             UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
             Concepto = nuevoGastoConcepto.Trim(),
-            CategoriaGasto = nuevoGastoCategoria,
             Monto = nuevoGastoMonto.Value,
             RegistradoPor = SessionService.UsuarioActual?.NombreCompleto ?? "Administración"
         };
@@ -471,7 +449,6 @@
         await CierreCajaService.RegistrarGastoAsync(gasto);
 
         nuevoGastoConcepto = "";
-        nuevoGastoCategoria = "";
         nuevoGastoMonto = null;
         registrandoGasto = false;
         mensajeFeedback = $"Gasto registrado por {FormatearCop(gasto.Monto)} en {nombreSede}.";

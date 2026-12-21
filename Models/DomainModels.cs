@@ -152,17 +152,25 @@ public class VentaDto
 }
 
 // Gastos operativos del día por local -> Tabla BD: Gastos
+
 public class GastoOperativoDto
 {
     public int Id { get; set; }
-    public DateTime Fecha { get; set; } = DateTime.Now;
+    public DateTime Fecha { get; set; } = DateTime.Now;       // fechaHora en API
     public int SedeId { get; set; }
-    public string SedeNombre { get; set; } = string.Empty;
-    public int UsuarioId { get; set; } // FK a Usuarios en BD
-    public string Concepto { get; set; } = string.Empty;
-    public string CategoriaGasto { get; set; } = "Operativo";
+    public string SedeNombre { get; set; } = string.Empty;    // sucursalNombre en API
+    public int UsuarioId { get; set; }                        // FK a Usuarios en BD
+    public string Concepto { get; set; } = string.Empty;      // descripcion en API
     public decimal Monto { get; set; }
-    public string RegistradoPor { get; set; } = string.Empty;
+    public string RegistradoPor { get; set; } = string.Empty; // usuarioNombre en API
+    public bool Activo { get; set; } = true;                  // activo en API
+}
+
+// Payload exacto que espera el POST de la API en Swagger
+public class CrearGastoRequestDto
+{
+    public string Descripcion { get; set; } = string.Empty;
+    public decimal Monto { get; set; }
 }
 
 public class CompraRegistroDto
