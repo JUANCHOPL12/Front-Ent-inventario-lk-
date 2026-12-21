@@ -53,6 +53,7 @@ public interface ICierreCajaService
     event Action? OnGastosChanged;
     Task RegistrarGastoAsync(GastoOperativoDto gasto);
     Task<List<GastoOperativoDto>> ObtenerGastosAsync(DateTime? fecha = null, int? sedeId = null);
+    Task<CierreDiarioReporteDto> ObtenerCierreDiarioReporteAsync();
 }
 
 // 5. Administración de Sucursales y Usuarios (Módulo 4)

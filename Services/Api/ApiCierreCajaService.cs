@@ -152,6 +152,23 @@ public class ApiCierreCajaService : ICierreCajaService
             .ToList();
     }
 
+    public async Task<CierreDiarioReporteDto> ObtenerCierreDiarioReporteAsync()
+    {
+        AdjuntarToken();
+
+        var response = await _http.GetAsync("api/Reportes/cierre-diario");
+        var rawJson = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
+
+        var reporte = JsonSerializer.Deserialize<CierreDiarioReporteDto>(rawJson, _jsonOptions)
+            ?? throw new Exception("No se pudo leer la respuesta del reporte de cierre diario.");
+
+        reporte.FechaConsultada = ConvertirALocal(reporte.FechaConsultada);
+        return reporte;
+    }
+
     // DTO interno para deserializar la respuesta de Swagger
     private sealed class GastoApiResponse
     {

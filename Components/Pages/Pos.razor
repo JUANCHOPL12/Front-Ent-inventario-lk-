@@ -9,30 +9,29 @@
 @inject IMetodosPagoService MetodosPagoService
 @inject IUserSessionService SessionService
 
-<PageTitle>Punto de Venta (POS) - Tecnología Digital LK</PageTitle>
+<PageTitle>@(SessionService.EsAdmin ? "Catálogo Informativo - Tecnología Digital LK" : "Punto de Venta (POS) - Tecnología Digital LK")</PageTitle>
 
 <div class="lk-pos-wrapper">
     <!-- =========================================================
          COLUMNA IZQUIERDA (60%): CATÁLOGO Y BÚSQUEDA RÁPIDA
          ========================================================= -->
     <div class="lk-pos-catalog-col">
-        <!-- Encabezado y Selector / Etiqueta de Sede Activa -->
+        <!-- Encabezado y Etiqueta de Sede Activa -->
         <div class="lk-pos-header">
             <div class="lk-pos-title-group">
                 <span class="lk-pos-accent"></span>
                 <div>
                     <div class="lk-pos-title-row">
-                        <h1 class="lk-pos-title">Punto de Venta (POS)</h1>
+                        <h1 class="lk-pos-title">
+                            @(SessionService.EsAdmin ? "Catálogo y Precios" : "Punto de Venta (POS)")
+                        </h1>
 
                         @if (SessionService.EsAdmin)
                         {
-                            <div class="lk-sede-pill-select">
-                                <i class="bi bi-shop"></i>
-                                <select @bind="sedeActivaId" @bind:after="AlCambiarSedePos">
-                                    <option value="1">Local 2003</option>
-                                    <option value="2">Local 2039</option>
-                                </select>
-                            </div>
+                            <span class="lk-sede-pill-fixed" style="background:#eff6ff; color:#0d5be1; border:1px solid #bfdbfe;">
+                                <i class="bi bi-eye-fill"></i>
+                                <span>Modo Informativo • @NombreVistaAdmin</span>
+                            </span>
                         }
                         else
                         {
@@ -44,6 +43,10 @@
                     </div>
                     <p class="lk-pos-subtitle">
                         Tecnología Digital LK • C.C. Sanandrexitos Piso 2, Locales 2003 y 2039, Ibagué
+                        @if (EsVistaConsolidada)
+                        {
+                            <span style="color:#0d5be1; font-weight:700;"> • Stock Consolidado (Ambos Locales)</span>
+                        }
                     </p>
                 </div>
             </div>
@@ -98,14 +101,23 @@
             <div class="lk-pos-grid">
                 @foreach (var prod in ProductosFiltrados)
                 {
-                    int stockLocal = prod.ObtenerStockPorSede(sedeActivaId);
+                    int stockLocal2003 = prod.ObtenerStockPorSede(1);
+                    int stockLocal2039 = prod.ObtenerStockPorSede(2);
+                    int stockTotalConsolidado = stockLocal2003 + stockLocal2039;
+
+                    int stockAMostrar = EsVistaConsolidada
+                        ? stockTotalConsolidado
+                        : prod.ObtenerStockPorSede(sedeActivaId);
+
                     decimal precioMostrar = tarifaGlobal == TipoTarifa.Detal ? prod.PrecioDetal : prod.PrecioPorMayor;
-                    bool sinStock = stockLocal <= 0;
+                    bool sinStockVisual = stockAMostrar <= 0;
+                    bool seleccionadoAdmin = SessionService.EsAdmin && productoSeleccionadoInfo?.Id == prod.Id;
 
                     <button type="button"
-                            class="lk-prod-card @(sinStock ? "out-of-stock" : "")"
-                            disabled="@sinStock"
-                            @onclick="() => AgregarAlCarrito(prod)">
+                            class="lk-prod-card @(sinStockVisual && !SessionService.EsAdmin ? "out-of-stock" : "")"
+                            style="@(seleccionadoAdmin ? "border:2px solid #0d5be1; box-shadow:0 6px 18px rgba(13,91,225,0.18);" : "")"
+                            disabled="@(!SessionService.EsAdmin && sinStockVisual)"
+                            @onclick="() => AlHacerClicProducto(prod)">
                         <div class="lk-prod-card-media">
                             @if (!string.IsNullOrWhiteSpace(prod.ImagenUrl))
                             {
@@ -121,10 +133,19 @@
 
                         <div class="lk-prod-card-name">@prod.Nombre</div>
 
-                        <div class="lk-prod-stock-badge @(sinStock ? "stock-zero" : (stockLocal <= prod.StockMinimo ? "stock-warn" : "stock-ok"))">
-                            <i class="bi @(sinStock ? "bi-x-circle-fill" : "bi-check-circle-fill")"></i>
-                            <span>@(sinStock ? "Agotado" : $"Stock: {stockLocal} uds")</span>
+                        <div class="lk-prod-stock-badge @(sinStockVisual ? "stock-zero" : (stockAMostrar <= prod.StockMinimo ? "stock-warn" : "stock-ok"))">
+                            <i class="bi @(sinStockVisual ? "bi-x-circle-fill" : "bi-check-circle-fill")"></i>
+                            <span>@(sinStockVisual ? "Agotado" : (EsVistaConsolidada ? $"Total: {stockTotalConsolidado} uds" : $"Stock: {stockAMostrar} uds"))</span>
                         </div>
+
+                        @if (EsVistaConsolidada)
+                        {
+                            <div style="font-size:0.72rem; color:#475569; font-weight:600; margin-top:2px;">
+                                2003: <strong style="color:@(stockLocal2003 > 0 ? "#059669" : "#dc2626");">@stockLocal2003</strong>
+                                •
+                                2039: <strong style="color:@(stockLocal2039 > 0 ? "#059669" : "#dc2626");">@stockLocal2039</strong>
+                            </div>
+                        }
 
                         <div class="lk-prod-card-price">@FormatearCop(precioMostrar)</div>
                     </button>
@@ -134,157 +155,273 @@
     </div>
 
     <!-- =========================================================
-         COLUMNA DERECHA (40%): CARRITO DE FACTURACIÓN Y COBRO
+         COLUMNA DERECHA (40%): FICHA INFORMATIVA (ADMIN) O CARRITO (CAJERO)
          ========================================================= -->
     <div class="lk-pos-cart-col">
-        <div class="lk-cart-panel">
-            <!-- Encabezado Azul Marino + Switch Tarifa Detal / Por Mayor -->
-            <div class="lk-cart-header">
-                <div class="lk-cart-title">
-                    <i class="bi bi-cart3"></i>
-                    <span>Carrito de Facturación</span>
+        @if (SessionService.EsAdmin)
+        {
+            <div class="lk-cart-panel" style="display:flex; flex-direction:column; height:100%;">
+                <div class="lk-cart-header">
+                    <div class="lk-cart-title">
+                        <i class="bi bi-info-circle-fill"></i>
+                        <span>Ficha Informativa del Producto</span>
+                    </div>
                 </div>
 
-                <div class="lk-tarifa-switch">
-                    <button type="button"
-                            class="lk-tarifa-btn @(tarifaGlobal == TipoTarifa.Detal ? "active" : "")"
-                            @onclick="() => CambiarTarifaGlobal(TipoTarifa.Detal)">
-                        Tarifa Detal
-                    </button>
-                    <button type="button"
-                            class="lk-tarifa-btn @(tarifaGlobal == TipoTarifa.PorMayor ? "active" : "")"
-                            @onclick="() => CambiarTarifaGlobal(TipoTarifa.PorMayor)">
-                        Tarifa Por Mayor
-                    </button>
-                </div>
-            </div>
-
-            <!-- Alertas operativas / de error -->
-            <div style="padding: 0 12px;">
-                <LkAlert Mensaje="@alertaCarrito"
-                         Titulo="@(esAlertaError ? "No se pudo completar la acción" : "Aviso")"
-                         Tipo="@(esAlertaError ? "danger" : "warning")"
-                         OnCerrar="() => alertaCarrito = null" />
-            </div>
-
-            <!-- Lista de Ítems en el Carrito -->
-            <div class="lk-cart-items">
-                @if (!carrito.Any())
+                @if (productoSeleccionadoInfo == null)
                 {
-                    <div class="lk-cart-empty">
-                        <i class="bi bi-bag-plus"></i>
-                        <strong>El carrito está vacío</strong>
-                        <span>Haz clic en un producto de la izquierda para iniciar la venta en @NombreSedeActiva.</span>
+                    <div style="padding:2.5rem 1.5rem; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:14px; flex:1; color:#334155;">
+                        <div style="width:68px; height:68px; border-radius:50%; background:#eff6ff; color:#0d5be1; display:flex; align-items:center; justify-content:center; font-size:1.9rem;">
+                            <i class="bi bi-box-seam-fill"></i>
+                        </div>
+                        <h3 style="margin:0; font-size:1.15rem; font-weight:800; color:#0b1736;">Selecciona un producto</h3>
+                        <p style="margin:0; font-size:0.9rem; line-height:1.5; max-width:340px;">
+                            Haz clic en cualquier producto del catálogo para consultar su <strong>stock distribuido por local</strong>, <strong>costo base</strong>, <strong>precios</strong> y <strong>margen de ganancia</strong>.
+                        </p>
+                        <div style="font-size:0.8rem; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; max-width:340px;">
+                            <i class="bi bi-lock-fill me-1"></i>
+                            Vista solo informativa para Administrador. La facturación en caja es exclusiva del rol <strong>Cajero</strong>.
+                        </div>
                     </div>
                 }
                 else
                 {
-                    @foreach (var item in carrito)
-                    {
-                        var prodRef = productos.FirstOrDefault(p => p.Id == item.ProductoId);
-                        int maxStock = prodRef?.ObtenerStockPorSede(sedeActivaId) ?? item.Cantidad;
+                    int s2003 = productoSeleccionadoInfo.ObtenerStockPorSede(1);
+                    int s2039 = productoSeleccionadoInfo.ObtenerStockPorSede(2);
+                    int sTotal = s2003 + s2039;
 
-                        <div class="lk-cart-item @(item.EsDebajoDelCosto ? "item-danger" : "")">
-                            <div class="lk-cart-item-main">
-                                <div class="lk-cart-item-thumb">
-                                    @if (!string.IsNullOrWhiteSpace(prodRef?.ImagenUrl))
+                    decimal gananciaDetal = productoSeleccionadoInfo.PrecioDetal - productoSeleccionadoInfo.CostoAdquisicion;
+                    decimal gananciaMayor = productoSeleccionadoInfo.PrecioPorMayor - productoSeleccionadoInfo.CostoAdquisicion;
+
+                    decimal margenDetalPct = productoSeleccionadoInfo.PrecioDetal > 0
+                        ? (gananciaDetal / productoSeleccionadoInfo.PrecioDetal) * 100
+                        : 0;
+                    decimal margenMayorPct = productoSeleccionadoInfo.PrecioPorMayor > 0
+                        ? (gananciaMayor / productoSeleccionadoInfo.PrecioPorMayor) * 100
+                        : 0;
+
+                    <div style="padding:1.25rem; display:flex; flex-direction:column; gap:14px; overflow-y:auto;">
+                        <!-- Encabezado producto -->
+                        <div style="display:flex; align-items:center; gap:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+                            <div style="width:64px; height:64px; border-radius:10px; background:#fff; border:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                                @if (!string.IsNullOrWhiteSpace(productoSeleccionadoInfo.ImagenUrl))
+                                {
+                                    <img src="@productoSeleccionadoInfo.ImagenUrl" alt="@productoSeleccionadoInfo.Nombre" style="width:100%; height:100%; object-fit:contain;" />
+                                }
+                                else
+                                {
+                                    <i class="bi @ObtenerIconoCategoria(productoSeleccionadoInfo.CategoriaNombre)" style="font-size:1.6rem; color:#0d5be1;"></i>
+                                }
+                            </div>
+                            <div style="min-width:0;">
+                                <div style="font-size:1rem; font-weight:800; color:#0b1736; line-height:1.25;">@productoSeleccionadoInfo.Nombre</div>
+                                <div style="font-size:0.8rem; color:#64748b; margin-top:3px;">
+                                    <span>@productoSeleccionadoInfo.CategoriaNombre</span>
+                                    @if (!string.IsNullOrWhiteSpace(productoSeleccionadoInfo.Codigo))
                                     {
-                                        <img src="@prodRef.ImagenUrl" alt="@item.ProductoNombre" />
-                                    }
-                                    else
-                                    {
-                                        <i class="bi @ObtenerIconoCategoria(prodRef?.CategoriaNombre ?? "")"></i>
+                                        <span> • Código: <strong>@productoSeleccionadoInfo.Codigo</strong></span>
                                     }
                                 </div>
+                            </div>
+                        </div>
 
-                                <div class="lk-cart-item-info">
-                                    <div class="lk-cart-item-name">@item.ProductoNombre</div>
-                                    <div class="lk-cart-item-unit">
-                                        @FormatearCop(item.PrecioListaUnitario) c/u
-                                        <span class="lk-tarifa-mini">(@(item.TarifaAplicada == TipoTarifa.Detal ? "Detal" : "Mayor"))</span>
+                        <!-- Stock por sucursal -->
+                        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; text-align:center;">
+                                <div style="font-size:0.72rem; font-weight:700; color:#64748b;">LOCAL 2003</div>
+                                <div style="font-size:1.3rem; font-weight:800; color:@(s2003 > 0 ? "#0b1736" : "#dc2626");">@s2003</div>
+                            </div>
+                            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; text-align:center;">
+                                <div style="font-size:0.72rem; font-weight:700; color:#64748b;">LOCAL 2039</div>
+                                <div style="font-size:1.3rem; font-weight:800; color:@(s2039 > 0 ? "#0b1736" : "#dc2626");">@s2039</div>
+                            </div>
+                            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px; text-align:center;">
+                                <div style="font-size:0.72rem; font-weight:700; color:#0d5be1;">TOTAL</div>
+                                <div style="font-size:1.3rem; font-weight:800; color:#0d5be1;">@sTotal</div>
+                            </div>
+                        </div>
+
+                        <!-- Costos y Precios -->
+                        <div style="border:1px solid #e2e8f0; border-radius:12px; overflow:hidden;">
+                            <div style="background:#0f172a; color:#fff; padding:8px 14px; font-size:0.8rem; font-weight:700;">
+                                Estructura de Precios y Rentabilidad
+                            </div>
+                            <div style="padding:12px 14px; display:flex; flex-direction:column; gap:10px; font-size:0.88rem;">
+                                <div style="display:flex; justify-content:space-between; border-bottom:1px solid #f1f5f9; padding-bottom:6px;">
+                                    <span style="color:#475569;">Costo de Adquisición (Base)</span>
+                                    <strong style="color:#0b1736;">@FormatearCop(productoSeleccionadoInfo.CostoAdquisicion)</strong>
+                                </div>
+
+                                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:6px;">
+                                    <div>
+                                        <div style="font-weight:700; color:#0b1736;">Precio Detal</div>
+                                        <div style="font-size:0.76rem; color:#059669;">
+                                            Ganancia: @FormatearCop(gananciaDetal) (@margenDetalPct.ToString("0.0")%)
+                                        </div>
                                     </div>
+                                    <strong style="font-size:1.05rem; color:#0d5be1;">@FormatearCop(productoSeleccionadoInfo.PrecioDetal)</strong>
                                 </div>
 
-                                <!-- Controles Cantidad (- / +) -->
-                                <div class="lk-qty-stepper">
-                                    <button type="button" @onclick="() => DisminuirCantidad(item)">−</button>
-                                    <span>@item.Cantidad</span>
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <div>
+                                        <div style="font-weight:700; color:#0b1736;">Precio Por Mayor</div>
+                                        <div style="font-size:0.76rem; color:#059669;">
+                                            Ganancia: @FormatearCop(gananciaMayor) (@margenMayorPct.ToString("0.0")%)
+                                        </div>
+                                    </div>
+                                    <strong style="font-size:1.05rem; color:#0d5be1;">@FormatearCop(productoSeleccionadoInfo.PrecioPorMayor)</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="font-size:0.78rem; color:#64748b; text-align:center;">
+                            Stock mínimo configurado: <strong>@productoSeleccionadoInfo.StockMinimo uds</strong>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="lk-cart-panel">
+                <!-- Encabezado Azul Marino + Switch Tarifa Detal / Por Mayor -->
+                <div class="lk-cart-header">
+                    <div class="lk-cart-title">
+                        <i class="bi bi-cart3"></i>
+                        <span>Carrito de Facturación</span>
+                    </div>
+
+                    <div class="lk-tarifa-switch">
+                        <button type="button"
+                                class="lk-tarifa-btn @(tarifaGlobal == TipoTarifa.Detal ? "active" : "")"
+                                @onclick="() => CambiarTarifaGlobal(TipoTarifa.Detal)">
+                            Tarifa Detal
+                        </button>
+                        <button type="button"
+                                class="lk-tarifa-btn @(tarifaGlobal == TipoTarifa.PorMayor ? "active" : "")"
+                                @onclick="() => CambiarTarifaGlobal(TipoTarifa.PorMayor)">
+                            Tarifa Por Mayor
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Alertas operativas / de error -->
+                <div style="padding: 0 12px;">
+                    <LkAlert Mensaje="@alertaCarrito"
+                             Titulo="@(esAlertaError ? "No se pudo completar la acción" : "Aviso")"
+                             Tipo="@(esAlertaError ? "danger" : "warning")"
+                             OnCerrar="() => alertaCarrito = null" />
+                </div>
+
+                <!-- Lista de Ítems en el Carrito -->
+                <div class="lk-cart-items">
+                    @if (!carrito.Any())
+                    {
+                        <div class="lk-cart-empty">
+                            <i class="bi bi-bag-plus"></i>
+                            <strong>El carrito está vacío</strong>
+                            <span>Haz clic en un producto de la izquierda para iniciar la venta en @NombreSedeActiva.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var item in carrito)
+                        {
+                            var prodRef = productos.FirstOrDefault(p => p.Id == item.ProductoId);
+                            int maxStock = prodRef?.ObtenerStockPorSede(sedeActivaId) ?? item.Cantidad;
+
+                            <div class="lk-cart-item @(item.EsDebajoDelCosto ? "item-danger" : "")">
+                                <div class="lk-cart-item-main">
+                                    <div class="lk-cart-item-thumb">
+                                        @if (!string.IsNullOrWhiteSpace(prodRef?.ImagenUrl))
+                                        {
+                                            <img src="@prodRef.ImagenUrl" alt="@item.ProductoNombre" />
+                                        }
+                                        else
+                                        {
+                                            <i class="bi @ObtenerIconoCategoria(prodRef?.CategoriaNombre ?? "")"></i>
+                                        }
+                                    </div>
+
+                                    <div class="lk-cart-item-info">
+                                        <div class="lk-cart-item-name">@item.ProductoNombre</div>
+                                        <div class="lk-cart-item-unit">
+                                            @FormatearCop(item.PrecioListaUnitario) c/u
+                                            <span class="lk-tarifa-mini">(@(item.TarifaAplicada == TipoTarifa.Detal ? "Detal" : "Mayor"))</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Controles Cantidad (- / +) -->
+                                    <div class="lk-qty-stepper">
+                                        <button type="button" @onclick="() => DisminuirCantidad(item)">−</button>
+                                        <span>@item.Cantidad</span>
+                                        <button type="button"
+                                                disabled="@(item.Cantidad >= maxStock)"
+                                                @onclick="() => AumentarCantidad(item, maxStock)">
+                                            +
+                                        </button>
+                                    </div>
+
+                                    <!-- Campo Editable de Precio Final (Negociación Controlada) -->
+                                    <div class="lk-price-edit-box" title="Editar precio unitario acordado con el cliente">
+                                        <LkMoneyInput Class="@($"lk-price-input {(item.EsDebajoDelCosto ? "input-invalid" : "")}")"
+                                                      @bind-Value="item.PrecioFinalUnitario" />
+                                    </div>
+
+                                    <!-- Eliminar ítem -->
                                     <button type="button"
-                                            disabled="@(item.Cantidad >= maxStock)"
-                                            @onclick="() => AumentarCantidad(item, maxStock)">
-                                        +
+                                            class="lk-item-remove"
+                                            title="Quitar producto"
+                                            @onclick="() => EliminarDelCarrito(item)">
+                                        <i class="bi bi-trash3"></i>
                                     </button>
                                 </div>
 
-                                <!-- Campo Editable de Precio Final (Negociación Controlada) -->
-                                <div class="lk-price-edit-box" title="Editar precio unitario acordado con el cliente">
-                                    <LkMoneyInput Class="@($"lk-price-input {(item.EsDebajoDelCosto ? "input-invalid" : "")}")"
-                                                  @bind-Value="item.PrecioFinalUnitario" />
-                                </div>
-
-                                <!-- Eliminar ítem -->
-                                <button type="button"
-                                        class="lk-item-remove"
-                                        title="Quitar producto"
-                                        @onclick="() => EliminarDelCarrito(item)">
-                                    <i class="bi bi-trash3"></i>
-                                </button>
+                                <!-- Validación de Seguridad: Precio menor al costo de adquisición -->
+                                @if (item.EsDebajoDelCosto)
+                                {
+                                    <div class="lk-cost-warning">
+                                        <i class="bi bi-exclamation-circle-fill"></i>
+                                        <span>Precio menor al costo mínimo</span>
+                                    </div>
+                                }
                             </div>
-
-                            <!-- Validación de Seguridad: Precio menor al costo de adquisición -->
-                            @if (item.EsDebajoDelCosto)
-                            {
-                                <div class="lk-cost-warning">
-                                    <i class="bi bi-exclamation-circle-fill"></i>
-                                    <span>Precio menor al costo mínimo</span>
-                                </div>
-                            }
-                        </div>
-                    }
-                }
-            </div>
-
-            <!-- Sección Inferior de Pago y Confirmación -->
-            <div class="lk-cart-footer">
-                <div class="lk-pay-label">Método de Pago</div>
-                <div class="lk-pay-methods">
-                    @foreach (var mp in metodosPago)
-                    {
-                        <button type="button"
-                                class="lk-pay-btn @(metodoPagoSeleccionadoId == mp.Id ? "active" : "")"
-                                @onclick="() => SeleccionarMetodoPago(mp)">
-                            <i class="bi @ObtenerIconoMetodoPago(mp.Nombre)"></i>
-                            <span>@mp.Nombre</span>
-                        </button>
+                        }
                     }
                 </div>
 
-                @if (SessionService.EsAdmin && carrito.Any())
-                {
-                    <div class="lk-admin-profit-bar">
-                        <span><i class="bi bi-graph-up-arrow"></i> Ganancia Neta de esta Venta (Solo Admin):</span>
-                        <strong class="@(GananciaNetaCarrito < 0 ? "text-danger" : "text-success")">
-                            @FormatearCop(GananciaNetaCarrito)
-                        </strong>
+                <!-- Sección Inferior de Pago y Confirmación -->
+                <div class="lk-cart-footer">
+                    <div class="lk-pay-label">Método de Pago</div>
+                    <div class="lk-pay-methods">
+                        @foreach (var mp in metodosPago)
+                        {
+                            <button type="button"
+                                    class="lk-pay-btn @(metodoPagoSeleccionadoId == mp.Id ? "active" : "")"
+                                    @onclick="() => SeleccionarMetodoPago(mp)">
+                                <i class="bi @ObtenerIconoMetodoPago(mp.Nombre)"></i>
+                                <span>@mp.Nombre</span>
+                            </button>
+                        }
                     </div>
-                }
 
-                <!-- Banner Total a Pagar -->
-                <div class="lk-total-banner">
-                    <span class="lk-total-label">Total a Pagar:</span>
-                    <span class="lk-total-amount">@FormatearCop(TotalCarrito)</span>
+                    <!-- Banner Total a Pagar -->
+                    <div class="lk-total-banner">
+                        <span class="lk-total-label">Total a Pagar:</span>
+                        <span class="lk-total-amount">@FormatearCop(TotalCarrito)</span>
+                    </div>
+
+                    <!-- Botón Confirmar Venta -->
+                    <button type="button"
+                            class="lk-btn-checkout"
+                            disabled="@(!PuedeConfirmarVenta || procesandoVenta)"
+                            @onclick="ConfirmarVentaAsync">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>@(procesandoVenta ? "Registrando Venta..." : "Confirmar Venta e Imprimir")</span>
+                    </button>
                 </div>
-
-                <!-- Botón Confirmar Venta -->
-                <button type="button"
-                        class="lk-btn-checkout"
-                        disabled="@(!PuedeConfirmarVenta || procesandoVenta)"
-                        @onclick="ConfirmarVentaAsync">
-                    <i class="bi bi-printer-fill"></i>
-                    <span>@(procesandoVenta ? "Registrando Venta..." : "Confirmar Venta e Imprimir")</span>
-                </button>
             </div>
-        </div>
+        }
     </div>
 
     <!-- =========================================================
@@ -354,6 +491,13 @@
     private bool esAlertaError;
     private bool procesandoVenta;
     private VentaDto? ultimaVentaConfirmada;
+    private ProductoDto? productoSeleccionadoInfo;
+
+    private bool EsVistaConsolidada => SessionService.EsAdmin && SessionService.SedeFiltroId == null;
+
+    private string NombreVistaAdmin =>
+        SessionService.SedeFiltroId == null ? "Consolidado"
+        : (SessionService.SedeFiltroId == 1 ? "Local 2003" : "Local 2039");
 
     protected override async Task OnInitializedAsync()
     {
@@ -382,13 +526,6 @@
         alertaCarrito = null;
         esAlertaError = false;
         InvokeAsync(StateHasChanged);
-    }
-
-    private void AlCambiarSedePos()
-    {
-        carrito.Clear();
-        esAlertaError = false;
-        alertaCarrito = $"Terminal cambiada a {NombreSedeActiva}.";
     }
 
     private async Task CargarCatalogoAsync()
@@ -466,8 +603,21 @@
                         p.Codigo.Contains(textoBusqueda, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
+    private void AlHacerClicProducto(ProductoDto prod)
+    {
+        if (SessionService.EsAdmin)
+        {
+            productoSeleccionadoInfo = prod;
+            return;
+        }
+
+        AgregarAlCarrito(prod);
+    }
+
     private void AgregarAlCarrito(ProductoDto prod)
     {
+        if (SessionService.EsAdmin) return;
+
         alertaCarrito = null;
         esAlertaError = false;
         int stockDisponible = prod.ObtenerStockPorSede(sedeActivaId);
@@ -545,7 +695,7 @@
 
     private bool HayItemDebajoDelCosto => carrito.Any(i => i.EsDebajoDelCosto);
 
-    private bool PuedeConfirmarVenta => carrito.Any() && !HayItemDebajoDelCosto;
+    private bool PuedeConfirmarVenta => !SessionService.EsAdmin && carrito.Any() && !HayItemDebajoDelCosto;
 
     private async Task ConfirmarVentaAsync()
     {

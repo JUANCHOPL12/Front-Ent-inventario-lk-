@@ -11,8 +11,8 @@
 <PageTitle>Cierre Diario & Gastos - Tecnología Digital LK</PageTitle>
 
 <div class="lk-close-container">
-    <!-- 1. ENCABEZADO -->
-    <div class="lk-close-header">
+    <!-- 1. ENCABEZADO + BOTÓN DE CIERRE DE CAJA (SOLO CAJEROS) -->
+    <div class="lk-close-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div class="lk-close-title-group">
             <span class="lk-close-accent"></span>
             <div>
@@ -22,6 +22,17 @@
                 </p>
             </div>
         </div>
+
+        @if (!SessionService.EsAdmin)
+        {
+            <button type="button"
+                    style="background:#0f172a; color:#ffffff; border:none; padding:11px 22px; border-radius:10px; font-weight:700; font-size:0.95rem; display:inline-flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 4px 12px rgba(15,23,42,0.2);"
+                    disabled="@cargandoReporteCierre"
+                    @onclick="AbrirModalCierreCajaAsync">
+                <i class="bi bi-cash-stack" style="color:#34d399; font-size:1.15rem;"></i>
+                <span>@(cargandoReporteCierre ? "Consultando API..." : "Realizar Cierre de Caja")</span>
+            </button>
+        }
     </div>
 
     <!-- 2. BARRA DE FILTROS: FECHA Y SEDE -->
@@ -310,18 +321,158 @@
             </table>
         </div>
     </div>
+
+    <!-- =========================================================
+         MODAL DE CIERRE DE CAJA (SOLO CAJEROS - /api/Reportes/cierre-diario)
+         ========================================================= -->
+    @if (mostrarModalCierre && !SessionService.EsAdmin)
+    {
+        <div style="position:fixed; inset:0; background:rgba(15,23,42,0.55); display:flex; align-items:center; justify-content:center; z-index:1050; padding:16px;"
+             @onclick="CerrarModalCierre">
+            <div style="background:#fff; border-radius:14px; width:100%; max-width:540px; box-shadow:0 20px 50px rgba(0,0,0,0.25); overflow:hidden;"
+                 @onclick:stopPropagation="true">
+
+                <!-- Header -->
+                <div style="background:#0f172a; color:#fff; padding:16px 20px; display:flex; justify-content:space-between; align-items:center;">
+                    <div style="display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.05rem;">
+                        <i class="bi bi-cash-coin" style="color:#34d399; font-size:1.25rem;"></i>
+                        <span>Cierre de Caja - @(reporteCierre?.SucursalNombre ?? NombreSedeCierre)</span>
+                    </div>
+                    <button type="button"
+                            style="background:transparent; border:none; color:#cbd5e1; font-size:1.2rem; cursor:pointer;"
+                            @onclick="CerrarModalCierre">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div style="padding:20px; display:flex; flex-direction:column; gap:16px;">
+                    @if (cargandoReporteCierre)
+                    {
+                        <div style="text-align:center; padding:24px; color:#475569;">
+                            <div class="spinner-border text-primary mb-2" role="status"></div>
+                            <div>Consultando reporte de cierre diario...</div>
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(errorModalCierre))
+                    {
+                        <LkAlert Mensaje="@errorModalCierre"
+                                 Titulo="Error al consultar el cierre diario"
+                                 Tipo="danger"
+                                 OnCerrar="() => errorModalCierre = null" />
+                    }
+                    else if (reporteCierre != null)
+                    {
+                        <div style="font-size:0.85rem; color:#64748b; display:flex; justify-content:space-between;">
+                            <span><strong>Fecha:</strong> @reporteCierre.FechaConsultada.ToString("dd/MM/yyyy hh:mm tt")</span>
+                            <span><strong>Ventas:</strong> @reporteCierre.CantidadVentas | <strong>Gastos:</strong> @reporteCierre.CantidadGastos</span>
+                        </div>
+
+                        <!-- Tarjeta principal: Efectivo Esperado en Caja -->
+                        <div style="background:#ecfdf5; border:2px solid #10b981; border-radius:12px; padding:16px; text-align:center;">
+                            <div style="font-size:0.82rem; font-weight:700; color:#047857; text-transform:uppercase; letter-spacing:0.5px;">
+                                Efectivo Esperado en Caja
+                            </div>
+                            <div style="font-size:2rem; font-weight:800; color:#065f46; margin:4px 0;">
+                                @FormatearCop(reporteCierre.EfectivoEsperadoEnCaja)
+                            </div>
+                            <div style="font-size:0.8rem; color:#047857;">
+                                Ingresos en efectivo (@FormatearCop(reporteCierre.IngresosEnEfectivo)) − Gastos (@FormatearCop(reporteCierre.TotalGastos))
+                            </div>
+                        </div>
+
+                        <!-- Desglose real por Método de Pago desde la API -->
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px;">
+                            <div style="font-size:0.8rem; font-weight:700; color:#475569; margin-bottom:8px;">
+                                Desglose de Ingresos por Método de Pago
+                            </div>
+
+                            @if (reporteCierre.DesgloseIngresosPorMetodoPago.Any())
+                            {
+                                @foreach (var mp in reporteCierre.DesgloseIngresosPorMetodoPago)
+                                {
+                                    <div style="display:flex; justify-content:space-between; font-size:0.9rem; padding:5px 0; border-bottom:1px solid #e2e8f0;">
+                                        <span>@mp.MetodoPagoNombre</span>
+                                        <strong>@FormatearCop(mp.TotalIngresos)</strong>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div style="font-size:0.85rem; color:#64748b; padding:4px 0;">
+                                    Sin ingresos registrados en la jornada.
+                                </div>
+                            }
+
+                            <div style="display:flex; justify-content:space-between; font-size:0.95rem; padding-top:8px; color:#0f172a;">
+                                <strong>Total Ingresos</strong>
+                                <strong>@FormatearCop(reporteCierre.TotalIngresos)</strong>
+                            </div>
+                        </div>
+
+                        <!-- Arqueo Físico: ¿Cuánto contaste en la caja? -->
+                        <div>
+                            <label style="display:block; font-size:0.85rem; font-weight:600; color:#334155; margin-bottom:6px;">
+                                ¿Cuánto efectivo físico hay en caja? (Opcional para comparar)
+                            </label>
+                            <div class="lk-money-input-group">
+                                <span class="lk-money-prefix">$</span>
+                                <LkMoneyInput Class="lk-money-field"
+                                              Placeholder="Ingresa el efectivo contado"
+                                              @bind-Value="efectivoContadoFisico" />
+                            </div>
+
+                            @if (efectivoContadoFisico > 0)
+                            {
+                                decimal diferencia = efectivoContadoFisico - reporteCierre.EfectivoEsperadoEnCaja;
+                                string bg = diferencia == 0 ? "#dcfce7" : (diferencia > 0 ? "#dbeafe" : "#fee2e2");
+                                string color = diferencia == 0 ? "#166534" : (diferencia > 0 ? "#1e40af" : "#991b1b");
+                                string texto = diferencia == 0
+                                    ? "¡Caja cuadrada exactamente!"
+                                    : (diferencia > 0
+                                        ? $"Sobrante en caja: {FormatearCop(diferencia)}"
+                                        : $"Faltante en caja: {FormatearCop(Math.Abs(diferencia))}");
+
+                                <div style="margin-top:8px; padding:10px 12px; border-radius:8px; background:@bg; color:@color; font-weight:700; font-size:0.9rem; display:flex; align-items:center; gap:8px;">
+                                    <i class="bi @(diferencia == 0 ? "bi-check-circle-fill" : "bi-exclamation-triangle-fill")"></i>
+                                    <span>@texto</span>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Footer Modal -->
+                    <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:4px;">
+                        <button type="button"
+                                style="padding:9px 16px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-weight:600; cursor:pointer;"
+                                @onclick="CerrarModalCierre">
+                            Cerrar
+                        </button>
+                        @if (reporteCierre != null)
+                        {
+                            <button type="button"
+                                    style="padding:9px 18px; border-radius:8px; border:none; background:#059669; color:#fff; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px;"
+                                    @onclick="ConfirmarCierreCaja">
+                                <i class="bi bi-check-lg"></i>
+                                <span>Confirmar Cierre del Día</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
     private readonly CultureInfo culturaCo = new("es-CO");
 
     private DateTime fechaSeleccionada = DateTime.Today;
-    private int? sedeSeleccionadaId = null; // null = Consolidado, 1 = Local 2003, 2 = Local 2039
+    private int? sedeSeleccionadaId = null;
 
     private List<VentaDto> ventasJornada = new();
     private List<GastoOperativoDto> gastosJornada = new();
 
-    // Formulario de Gastos (alineado a la API: descripcion + monto)
     private int sedeNuevoGastoId = 1;
     private string nuevoGastoConcepto = "";
     private decimal nuevoGastoMonto;
@@ -329,6 +480,13 @@
     private string? mensajeErrorGeneral;
     private string? mensajeFeedback;
     private bool registrandoGasto;
+
+    // Modal Cierre de Caja conectado a /api/Reportes/cierre-diario
+    private bool mostrarModalCierre;
+    private bool cargandoReporteCierre;
+    private string? errorModalCierre;
+    private CierreDiarioReporteDto? reporteCierre;
+    private decimal efectivoContadoFisico;
 
     protected override async Task OnInitializedAsync()
     {
@@ -391,7 +549,10 @@
     private string FormatearCop(decimal valor) =>
         "$" + valor.ToString("#,##0", culturaCo);
 
-    // Métricas Calculadas del Cuadre Diario
+    private string NombreSedeCierre =>
+        sedeSeleccionadaId == null ? "Consolidado (Ambos Locales)"
+        : (sedeSeleccionadaId == 1 ? "Local 2003" : "Local 2039");
+
     private decimal TotalIngresado => ventasJornada.Sum(v => v.TotalVenta);
 
     private decimal TotalEfectivo => ventasJornada
@@ -413,6 +574,44 @@
 
     private decimal GananciaNetaReal =>
         ventasJornada.Sum(v => v.GananciaNetaTotal) - TotalGastosOperativos;
+
+    private async Task AbrirModalCierreCajaAsync()
+    {
+        if (SessionService.EsAdmin) return;
+
+        cargandoReporteCierre = true;
+        errorModalCierre = null;
+        reporteCierre = null;
+        efectivoContadoFisico = 0;
+        mostrarModalCierre = true;
+
+        try
+        {
+            reporteCierre = await CierreCajaService.ObtenerCierreDiarioReporteAsync();
+        }
+        catch (Exception ex)
+        {
+            errorModalCierre = ex.Message;
+        }
+        finally
+        {
+            cargandoReporteCierre = false;
+        }
+    }
+
+    private void CerrarModalCierre()
+    {
+        mostrarModalCierre = false;
+    }
+
+    private void ConfirmarCierreCaja()
+    {
+        mostrarModalCierre = false;
+        if (reporteCierre != null)
+        {
+            mensajeFeedback = $"Cierre de caja verificado para {reporteCierre.SucursalNombre}. Efectivo esperado en caja: {FormatearCop(reporteCierre.EfectivoEsperadoEnCaja)}.";
+        }
+    }
 
     private async Task GuardarGastoOperativoAsync()
     {
