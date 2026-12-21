@@ -60,7 +60,7 @@ public class ApiAdministracionService : IAdministracionService
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new Exception($"Error {(int)response.StatusCode} al consultar usuarios: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
         }
 
         var listaApi = JsonSerializer.Deserialize<List<UsuarioListaApiDto>>(rawJson, _jsonOptions) ?? new();
@@ -116,7 +116,7 @@ public class ApiAdministracionService : IAdministracionService
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"Error {(int)response.StatusCode} al registrar: {body}");
+                throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
             }
         }
         else
@@ -135,7 +135,7 @@ public class ApiAdministracionService : IAdministracionService
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"Error {(int)response.StatusCode} al actualizar usuario: {body}");
+                throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
             }
         }
     }
@@ -151,7 +151,7 @@ public class ApiAdministracionService : IAdministracionService
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new Exception($"Error {(int)response.StatusCode} al cambiar estado: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
         }
     }
 

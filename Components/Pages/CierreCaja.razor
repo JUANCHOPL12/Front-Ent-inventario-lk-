@@ -78,19 +78,16 @@
         </div>
     </div>
 
-    <!-- NOTIFICACIÓN DE REGISTRO -->
-    @if (!string.IsNullOrEmpty(mensajeFeedback))
-    {
-        <div class="lk-close-toast">
-            <div class="lk-toast-left">
-                <i class="bi bi-check-circle-fill"></i>
-                <span>@mensajeFeedback</span>
-            </div>
-            <button type="button" @onclick="() => mensajeFeedback = null">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-    }
+    <!-- ALERTAS GLOBALES DE LA VISTA -->
+    <LkAlert Mensaje="@mensajeErrorGeneral"
+             Titulo="No se pudo cargar la información"
+             Tipo="danger"
+             OnCerrar="() => mensajeErrorGeneral = null" />
+
+    <LkAlert Mensaje="@mensajeFeedback"
+             Titulo="Operación exitosa"
+             Tipo="success"
+             OnCerrar="() => mensajeFeedback = null" />
 
     <!-- 3. FILA DE TARJETAS KPI DE CUADRE DIARIO -->
     <div class="lk-close-kpi-grid @(SessionService.EsAdmin ? "cols-4" : "cols-3")">
@@ -158,13 +155,10 @@
             </div>
 
             <div class="lk-panel-body">
-                @if (!string.IsNullOrEmpty(errorFormularioGasto))
-                {
-                    <div class="lk-form-error">
-                        <i class="bi bi-exclamation-circle-fill"></i>
-                        <span>@errorFormularioGasto</span>
-                    </div>
-                }
+                <LkAlert Mensaje="@errorFormularioGasto"
+                         Titulo="Verifica los datos del gasto"
+                         Tipo="danger"
+                         OnCerrar="() => errorFormularioGasto = null" />
 
                 @if (SessionService.EsAdmin && sedeSeleccionadaId == null)
                 {
@@ -335,6 +329,7 @@
     private string nuevoGastoConcepto = "";
     private decimal? nuevoGastoMonto;
     private string? errorFormularioGasto;
+    private string? mensajeErrorGeneral;
     private string? mensajeFeedback;
     private bool registrandoGasto;
 
@@ -383,8 +378,16 @@
 
     private async Task CargarDatosJornadaAsync()
     {
-        ventasJornada = await VentasService.ObtenerVentasAsync(fechaSeleccionada, sedeSeleccionadaId);
-        gastosJornada = await CierreCajaService.ObtenerGastosAsync(fechaSeleccionada, sedeSeleccionadaId);
+        mensajeErrorGeneral = null;
+        try
+        {
+            ventasJornada = await VentasService.ObtenerVentasAsync(fechaSeleccionada, sedeSeleccionadaId);
+            gastosJornada = await CierreCajaService.ObtenerGastosAsync(fechaSeleccionada, sedeSeleccionadaId);
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorGeneral = ex.Message;
+        }
         await InvokeAsync(StateHasChanged);
     }
 
@@ -417,6 +420,7 @@
     private async Task GuardarGastoOperativoAsync()
     {
         errorFormularioGasto = null;
+        mensajeFeedback = null;
 
         if (string.IsNullOrWhiteSpace(nuevoGastoConcepto))
         {
@@ -432,28 +436,38 @@
 
         registrandoGasto = true;
 
-        int sedeDestinoId = sedeSeleccionadaId ?? sedeNuevoGastoId;
-        string nombreSede = sedeDestinoId == 1 ? "Local 2003" : "Local 2039";
-
-        var gasto = new GastoOperativoDto
+        try
         {
-            Fecha = fechaSeleccionada.Date.Add(DateTime.Now.TimeOfDay),
-            SedeId = sedeDestinoId,
-            SedeNombre = nombreSede,
-            UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
-            Concepto = nuevoGastoConcepto.Trim(),
-            Monto = nuevoGastoMonto.Value,
-            RegistradoPor = SessionService.UsuarioActual?.NombreCompleto ?? "Administración"
-        };
+            int sedeDestinoId = sedeSeleccionadaId ?? sedeNuevoGastoId;
+            string nombreSede = sedeDestinoId == 1 ? "Local 2003" : "Local 2039";
 
-        await CierreCajaService.RegistrarGastoAsync(gasto);
+            var gasto = new GastoOperativoDto
+            {
+                Fecha = fechaSeleccionada.Date.Add(DateTime.Now.TimeOfDay),
+                SedeId = sedeDestinoId,
+                SedeNombre = nombreSede,
+                UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
+                Concepto = nuevoGastoConcepto.Trim(),
+                Monto = nuevoGastoMonto.Value,
+                RegistradoPor = SessionService.UsuarioActual?.NombreCompleto ?? "Administración"
+            };
 
-        nuevoGastoConcepto = "";
-        nuevoGastoMonto = null;
-        registrandoGasto = false;
-        mensajeFeedback = $"Gasto registrado por {FormatearCop(gasto.Monto)} en {nombreSede}.";
+            await CierreCajaService.RegistrarGastoAsync(gasto);
 
-        await CargarDatosJornadaAsync();
+            nuevoGastoConcepto = "";
+            nuevoGastoMonto = null;
+            mensajeFeedback = $"Gasto registrado por {FormatearCop(gasto.Monto)} en {nombreSede}.";
+
+            await CargarDatosJornadaAsync();
+        }
+        catch (Exception ex)
+        {
+            errorFormularioGasto = ex.Message;
+        }
+        finally
+        {
+            registrandoGasto = false;
+        }
     }
 
     public void Dispose()

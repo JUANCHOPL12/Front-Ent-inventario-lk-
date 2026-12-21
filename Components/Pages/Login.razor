@@ -1,5 +1,6 @@
 @page "/login"
 @using TecnologiaDigitalLK.Models
+@using TecnologiaDigitalLK.Services.Api
 @using TecnologiaDigitalLK.Services.Interfaces
 @inject IUserSessionService SessionService
 @inject NavigationManager Nav
@@ -84,13 +85,10 @@
             <h2 class="lk-card-title">Iniciar Sesión</h2>
             <p class="lk-card-subtitle">Ingresa tus credenciales para acceder al sistema POS e Inventario</p>
 
-            @if (!string.IsNullOrEmpty(mensajeError))
-            {
-                <div class="lk-error-alert">
-                    <i class="bi bi-exclamation-circle-fill"></i>
-                    <span>@mensajeError</span>
-                </div>
-            }
+            <LkAlert Mensaje="@mensajeError"
+                     Titulo="No se pudo iniciar sesión"
+                     Tipo="danger"
+                     OnCerrar="() => mensajeError = null" />
 
             <form @onsubmit="IniciarSesionNormal" @onsubmit:preventDefault>
                 <div class="lk-form-group">
@@ -162,10 +160,19 @@
             {
                 Nav.NavigateTo(SessionService.EsAdmin ? "/" : "/pos");
             }
+            else if (SessionService is ApiUserSessionService apiSession &&
+                     !string.IsNullOrWhiteSpace(apiSession.UltimoErrorLogin))
+            {
+                mensajeError = apiSession.UltimoErrorLogin;
+            }
             else
             {
                 mensajeError = "Credenciales incorrectas. Verifica tu usuario y contraseña.";
             }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = ApiErrorHelper.LimpiarMensaje(ex.Message);
         }
         finally
         {

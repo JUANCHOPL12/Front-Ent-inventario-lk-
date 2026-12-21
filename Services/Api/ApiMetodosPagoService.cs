@@ -42,7 +42,7 @@ public class ApiMetodosPagoService : IMetodosPagoService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} en métodos de pago: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         var lista = JsonSerializer.Deserialize<List<MetodoPagoDto>>(body, _jsonOptions);
         return lista ?? new List<MetodoPagoDto>();

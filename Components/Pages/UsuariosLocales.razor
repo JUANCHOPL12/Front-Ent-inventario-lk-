@@ -4,6 +4,7 @@
 @page "/configuracion"
 @implements IDisposable
 @using TecnologiaDigitalLK.Models
+@using TecnologiaDigitalLK.Services.Api
 @using TecnologiaDigitalLK.Services.Interfaces
 @inject IAdministracionService AdministracionService
 @inject IUserSessionService SessionService
@@ -43,21 +44,13 @@ else
             </button>
         </div>
 
-        <!-- NOTIFICACIÓN DE CONFIRMACIÓN -->
-        @if (!string.IsNullOrEmpty(mensajeFeedback))
-        {
-            <div class="lk-ul-toast">
-                <div class="lk-toast-content">
-                    <i class="bi bi-check-circle-fill"></i>
-                    <span>@mensajeFeedback</span>
-                </div>
-                <button type="button" @onclick="() => mensajeFeedback = null">
-                    <i class="bi bi-x-lg"></i>
-                </button>
-            </div>
-        }
+        <!-- NOTIFICACIÓN DE CONFIRMACIÓN / ERROR -->
+        <LkAlert Mensaje="@mensajeFeedback"
+                 Titulo="@(esFeedbackError ? "Atención" : "Operación exitosa")"
+                 Tipo="@(esFeedbackError ? "danger" : "success")"
+                 OnCerrar="() => mensajeFeedback = null" />
 
-        <!-- 2. TARJETAS DE SUCURSALES (LOCAL 2003 Y LOCAL 2039) -->
+        <!-- 2. TARJETAS DE SUCURSALES (LOCAL 2003 Y LOCAL 2039 - SOLO LECTURA) -->
         <div class="lk-branches-grid">
             @foreach (var sede in sedes)
             {
@@ -84,7 +77,7 @@ else
                             </div>
                         </div>
 
-                        <!-- Información y botón editar -->
+                        <!-- Información -->
                         <div class="lk-branch-details">
                             <div class="lk-branch-address">
                                 <i class="bi bi-geo-alt-fill"></i>
@@ -114,11 +107,6 @@ else
                                     @cajerosAsignados @(cajerosAsignados == 1 ? "Cajero Asignado" : "Cajeros Asignados")
                                 </span>
                             </div>
-
-                            <button type="button" class="lk-btn-edit-branch" @onclick="() => AbrirModalEditarSede(sede)">
-                                <i class="bi bi-pencil-fill"></i>
-                                <span>Editar Sede</span>
-                            </button>
                         </div>
                     </div>
                 </div>
@@ -213,52 +201,7 @@ else
         </div>
 
         <!-- =========================================================
-             MODAL 1: EDITAR SEDE / SUCURSAL
-             ========================================================= -->
-        @if (mostrarModalSede)
-        {
-            <div class="lk-modal-backdrop" @onclick="CerrarModals">
-                <div class="lk-modal-card" @onclick:stopPropagation="true">
-                    <div class="lk-modal-header">
-                        <div class="lk-modal-title">
-                            <i class="bi bi-shop-window"></i>
-                            <span>Configurar Sucursal</span>
-                        </div>
-                        <button type="button" class="lk-modal-close" @onclick="CerrarModals">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-
-                    <div class="lk-modal-body">
-                        <div>
-                            <label class="lk-field-label">Nombre de la Sede</label>
-                            <input type="text" class="lk-field-input" @bind="sedeEditando.Nombre" />
-                        </div>
-
-                        <div>
-                            <label class="lk-field-label">Dirección Física</label>
-                            <input type="text" class="lk-field-input" @bind="sedeEditando.Direccion" />
-                        </div>
-
-                        <label class="lk-checkbox-row">
-                            <input type="checkbox" @bind="sedeEditando.Activa" />
-                            <span>Sede operativa y habilitada para facturación</span>
-                        </label>
-
-                        <div class="lk-modal-footer">
-                            <button type="button" class="lk-btn-cancel" @onclick="CerrarModals">Cancelar</button>
-                            <button type="button" class="lk-btn-save-blue" @onclick="GuardarSedeAsync">
-                                <i class="bi bi-check-lg"></i>
-                                <span>Guardar Cambios</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        }
-
-        <!-- =========================================================
-             MODAL 2: CREAR / EDITAR USUARIO Y PERMISOS
+             MODAL: CREAR / EDITAR USUARIO Y PERMISOS
              ========================================================= -->
         @if (mostrarModalUsuario)
         {
@@ -275,13 +218,10 @@ else
                     </div>
 
                     <div class="lk-modal-body">
-                        @if (!string.IsNullOrEmpty(errorModalUsuario))
-                        {
-                            <div class="lk-modal-error">
-                                <i class="bi bi-exclamation-circle-fill"></i>
-                                <span>@errorModalUsuario</span>
-                            </div>
-                        }
+                        <LkAlert Mensaje="@errorModalUsuario"
+                                 Titulo="No se pudo guardar el usuario"
+                                 Tipo="danger"
+                                 OnCerrar="() => errorModalUsuario = null" />
 
                         <div>
                             <label class="lk-field-label">Nombre Completo</label>
@@ -349,10 +289,7 @@ else
     private List<SedeDto> sedes = new();
     private List<UsuarioDto> usuarios = new();
     private string? mensajeFeedback;
-
-    // Modal Sede
-    private bool mostrarModalSede;
-    private SedeDto sedeEditando = new();
+    private bool esFeedbackError;
 
     // Modal Usuario
     private bool mostrarModalUsuario;
@@ -382,7 +319,8 @@ else
         }
         catch (Exception ex)
         {
-            mensajeFeedback = ex.Message;
+            esFeedbackError = true;
+            mensajeFeedback = ApiErrorHelper.LimpiarMensaje(ex.Message);
         }
     }
 
@@ -395,29 +333,6 @@ else
         if (sede != null) return sede.Nombre;
 
         return user.SedeId == 2 ? "Local 2039" : "Local 2003";
-    }
-
-    // --- Gestión de Sedes ---
-    private void AbrirModalEditarSede(SedeDto sede)
-    {
-        sedeEditando = new SedeDto
-        {
-            Id = sede.Id,
-            Nombre = sede.Nombre,
-            Direccion = sede.Direccion,
-            Activa = sede.Activa
-        };
-        mostrarModalSede = true;
-    }
-
-    private async Task GuardarSedeAsync()
-    {
-        if (string.IsNullOrWhiteSpace(sedeEditando.Nombre)) return;
-
-        await AdministracionService.GuardarSedeAsync(sedeEditando);
-        mostrarModalSede = false;
-        mensajeFeedback = $"Datos de '{sedeEditando.Nombre}' actualizados correctamente.";
-        await CargarDatosAsync();
     }
 
     // --- Gestión de Usuarios ---
@@ -502,6 +417,7 @@ else
             bool esNuevo = usuarioEditando.Id == 0;
             await AdministracionService.GuardarUsuarioAsync(usuarioEditando);
             mostrarModalUsuario = false;
+            esFeedbackError = false;
             mensajeFeedback = esNuevo
                 ? $"Usuario '{usuarioEditando.Username}' creado y vinculado a {usuarioEditando.NombreSede}."
                 : $"Datos de '{usuarioEditando.NombreCompleto}' actualizados en la base de datos.";
@@ -509,7 +425,7 @@ else
         }
         catch (Exception ex)
         {
-            errorModalUsuario = ex.Message;
+            errorModalUsuario = ApiErrorHelper.LimpiarMensaje(ex.Message);
         }
     }
 
@@ -519,7 +435,7 @@ else
         {
             bool nuevoEstado = !user.Activo;
 
-            if (AdministracionService is TecnologiaDigitalLK.Services.Api.ApiAdministracionService apiAdmin)
+            if (AdministracionService is ApiAdministracionService apiAdmin)
             {
                 await apiAdmin.CambiarEstadoUsuarioAsync(user.Id, nuevoEstado);
             }
@@ -529,6 +445,7 @@ else
                 await AdministracionService.GuardarUsuarioAsync(user);
             }
 
+            esFeedbackError = false;
             mensajeFeedback = nuevoEstado
                 ? $"Acceso reactivado para '{user.NombreCompleto}'."
                 : $"Acceso suspendido para '{user.NombreCompleto}'.";
@@ -536,13 +453,13 @@ else
         }
         catch (Exception ex)
         {
-            mensajeFeedback = ex.Message;
+            esFeedbackError = true;
+            mensajeFeedback = ApiErrorHelper.LimpiarMensaje(ex.Message);
         }
     }
 
     private void CerrarModals()
     {
-        mostrarModalSede = false;
         mostrarModalUsuario = false;
     }
 

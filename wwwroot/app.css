@@ -58,3 +58,81 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+/* === ALERTAS Y ERRORES BONITOS LK === */
+.lk-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    border-left-width: 4px;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.lk-alert-icon {
+    font-size: 1.15rem;
+    line-height: 1;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.lk-alert-body {
+    flex: 1;
+}
+
+.lk-alert-title {
+    font-weight: 700;
+    margin-bottom: 2px;
+    font-size: 0.88rem;
+}
+
+.lk-alert-text {
+    font-weight: 500;
+}
+
+.lk-alert-close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    opacity: 0.65;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 6px;
+}
+
+.lk-alert-close:hover {
+    opacity: 1;
+}
+
+.lk-alert-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    border-left-color: #dc2626;
+    color: #991b1b;
+}
+
+.lk-alert-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+    border-left-color: #d97706;
+    color: #92400e;
+}
+
+.lk-alert-success {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    border-left-color: #059669;
+    color: #065f46;
+}
+
+.lk-alert-info {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    border-left-color: #2563eb;
+    color: #1e40af;
+}

@@ -26,7 +26,7 @@
                     @if (SessionService.SedeFiltroId != null)
                     {
                         <span class="lk-sede-tag">
-                            - Filtrando: @(SessionService.SedeFiltroId == 1 ? "Local 2003" : "Local 2039")
+- Filtrando: @(SessionService.SedeFiltroId == 1 ? "Local 2003" : "Local 2039")
                         </span>
                     }
                 </p>
@@ -45,13 +45,10 @@
         </div>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(errorCarga))
-    {
-        <div class="alert alert-danger d-flex align-items-center gap-2 mb-0">
-            <i class="bi bi-exclamation-circle-fill"></i>
-            <span>@errorCarga</span>
-        </div>
-    }
+    <LkAlert Mensaje="@errorCarga"
+             Titulo="No se pudieron cargar los datos del dashboard"
+             Tipo="danger"
+             OnCerrar="() => errorCarga = null" />
 
     <!-- 2. FILA DE 4 TARJETAS KPI -->
     <div class="lk-kpi-grid">
@@ -476,7 +473,7 @@
         }
         catch (Exception ex)
         {
-            errorCarga = $"No se pudieron cargar los datos del dashboard: {ex.Message}";
+            errorCarga = ApiErrorHelper.LimpiarMensaje(ex.Message);
         }
         finally
         {
@@ -484,7 +481,7 @@
         }
     }
 
-   private async Task CargarAlertasDesdeApiAsync()
+    private async Task CargarAlertasDesdeApiAsync()
     {
         var stockCritico = new List<AlertaItem>();
         var bajaRotacion = new List<AlertaItem>();
@@ -530,15 +527,16 @@
                     bajaRotacion.Add(new(item.ProductoNombre, detalle, sucursalId));
                 }
             }
-           catch (Exception ex)
+            catch (Exception ex)
             {
-                errorCarga = $"Error en alertas de {nombreSede} (ID {sucursalId}): {ex.Message}";
+                errorCarga = $"Error en alertas de {nombreSede}: {ApiErrorHelper.LimpiarMensaje(ex.Message)}";
             }
         }
 
         TodasAlertasStock = stockCritico;
         TodaBajaRotacion = bajaRotacion;
     }
+
     private string EtiquetaPeriodo => periodoSeleccionado switch
     {
         "semana" => "Semana",

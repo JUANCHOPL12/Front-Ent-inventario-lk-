@@ -159,15 +159,13 @@
                 </div>
             </div>
 
-            <!-- Alertas operativas rápidas -->
-            @if (!string.IsNullOrEmpty(alertaCarrito))
-            {
-                <div class="lk-cart-notice">
-                    <i class="bi bi-info-circle-fill"></i>
-                    <span>@alertaCarrito</span>
-                    <button type="button" @onclick="() => alertaCarrito = null"><i class="bi bi-x"></i></button>
-                </div>
-            }
+            <!-- Alertas operativas / de error -->
+            <div style="padding: 0 12px;">
+                <LkAlert Mensaje="@alertaCarrito"
+                         Titulo="@(esAlertaError ? "No se pudo completar la acción" : "Aviso")"
+                         Tipo="@(esAlertaError ? "danger" : "warning")"
+                         OnCerrar="() => alertaCarrito = null" />
+            </div>
 
             <!-- Lista de Ítems en el Carrito -->
             <div class="lk-cart-items">
@@ -357,6 +355,7 @@
     private int metodoPagoSeleccionadoId = 1;
     private string metodoPagoNombre = "Efectivo";
     private string? alertaCarrito;
+    private bool esAlertaError;
     private bool procesandoVenta;
     private VentaDto? ultimaVentaConfirmada;
 
@@ -385,19 +384,29 @@
         SincronizarSedeDesdeSesion();
         carrito.Clear();
         alertaCarrito = null;
+        esAlertaError = false;
         InvokeAsync(StateHasChanged);
     }
 
     private void AlCambiarSedePos()
     {
         carrito.Clear();
+        esAlertaError = false;
         alertaCarrito = $"Terminal cambiada a {NombreSedeActiva}.";
     }
 
     private async Task CargarCatalogoAsync()
     {
-        productos = await InventarioService.ObtenerProductosAsync(incluirInactivos: false);
-        categorias = await InventarioService.ObtenerCategoriasAsync();
+        try
+        {
+            productos = await InventarioService.ObtenerProductosAsync(incluirInactivos: false);
+            categorias = await InventarioService.ObtenerCategoriasAsync();
+        }
+        catch (Exception ex)
+        {
+            esAlertaError = true;
+            alertaCarrito = ApiErrorHelper.LimpiarMensaje(ex.Message);
+        }
         await InvokeAsync(StateHasChanged);
     }
 
@@ -464,6 +473,7 @@
     private void AgregarAlCarrito(ProductoDto prod)
     {
         alertaCarrito = null;
+        esAlertaError = false;
         int stockDisponible = prod.ObtenerStockPorSede(sedeActivaId);
         if (stockDisponible <= 0) return;
 
@@ -474,6 +484,7 @@
         {
             if (existente.Cantidad + 1 > stockDisponible)
             {
+                esAlertaError = false;
                 alertaCarrito = $"Stock máximo alcanzado para '{prod.Nombre}' en {NombreSedeActiva} ({stockDisponible} uds).";
                 return;
             }
@@ -546,41 +557,54 @@
 
         procesandoVenta = true;
         alertaCarrito = null;
+        esAlertaError = false;
 
-        var nuevaVenta = new VentaDto
+        try
         {
-            SedeId = sedeActivaId,
-            SedeNombre = NombreSedeActiva,
-            UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
-            CajeroNombre = SessionService.UsuarioActual?.NombreCompleto ?? "Cajero Mostrador",
-            MetodoPagoId = metodoPagoSeleccionadoId,
-            MetodoPago = metodoPagoNombre,
-            TotalVenta = TotalCarrito,
-            GananciaNetaTotal = GananciaNetaCarrito,
-            Detalles = carrito.Select(d => new DetalleVentaDto
+            var nuevaVenta = new VentaDto
             {
-                ProductoId = d.ProductoId,
-                ProductoNombre = d.ProductoNombre,
-                Cantidad = d.Cantidad,
-                TarifaAplicada = d.TarifaAplicada,
-                CostoUnitarioSnapshot = d.CostoUnitarioSnapshot,
-                PrecioListaUnitario = d.PrecioListaUnitario,
-                PrecioFinalUnitario = d.PrecioFinalUnitario
-            }).ToList()
-        };
+                SedeId = sedeActivaId,
+                SedeNombre = NombreSedeActiva,
+                UsuarioId = SessionService.UsuarioActual?.Id ?? 1,
+                CajeroNombre = SessionService.UsuarioActual?.NombreCompleto ?? "Cajero Mostrador",
+                MetodoPagoId = metodoPagoSeleccionadoId,
+                MetodoPago = metodoPagoNombre,
+                TotalVenta = TotalCarrito,
+                GananciaNetaTotal = GananciaNetaCarrito,
+                Detalles = carrito.Select(d => new DetalleVentaDto
+                {
+                    ProductoId = d.ProductoId,
+                    ProductoNombre = d.ProductoNombre,
+                    Cantidad = d.Cantidad,
+                    TarifaAplicada = d.TarifaAplicada,
+                    CostoUnitarioSnapshot = d.CostoUnitarioSnapshot,
+                    PrecioListaUnitario = d.PrecioListaUnitario,
+                    PrecioFinalUnitario = d.PrecioFinalUnitario
+                }).ToList()
+            };
 
-        var resultado = await VentasService.RegistrarVentaAsync(nuevaVenta);
-        procesandoVenta = false;
+            var resultado = await VentasService.RegistrarVentaAsync(nuevaVenta);
 
-        if (resultado.Exito)
-        {
-            ultimaVentaConfirmada = resultado.Venta ?? nuevaVenta;
-            carrito.Clear();
-            await CargarCatalogoAsync();
+            if (resultado.Exito)
+            {
+                ultimaVentaConfirmada = resultado.Venta ?? nuevaVenta;
+                carrito.Clear();
+                await CargarCatalogoAsync();
+            }
+            else
+            {
+                esAlertaError = true;
+                alertaCarrito = resultado.Mensaje;
+            }
         }
-        else
+        catch (Exception ex)
         {
-            alertaCarrito = resultado.Mensaje;
+            esAlertaError = true;
+            alertaCarrito = ApiErrorHelper.LimpiarMensaje(ex.Message);
+        }
+        finally
+        {
+            procesandoVenta = false;
         }
     }
 

@@ -1,0 +1,46 @@
+@using TecnologiaDigitalLK.Services.Api
+
+@if (!string.IsNullOrWhiteSpace(Mensaje))
+{
+    <div class="lk-alert lk-alert-@Tipo" role="alert">
+        <div class="lk-alert-icon">
+            <i class="bi @ObtenerIcono()"></i>
+        </div>
+        <div class="lk-alert-body">
+            @if (!string.IsNullOrWhiteSpace(Titulo))
+            {
+                <div class="lk-alert-title">@Titulo</div>
+            }
+            <div class="lk-alert-text">@ApiErrorHelper.LimpiarMensaje(Mensaje)</div>
+        </div>
+        @if (Cerrable)
+        {
+            <button type="button" class="lk-alert-close" @onclick="CerrarAsync" title="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Mensaje { get; set; }
+    [Parameter] public string? Titulo { get; set; }
+    [Parameter] public string Tipo { get; set; } = "danger"; // danger | warning | success | info
+    [Parameter] public bool Cerrable { get; set; } = true;
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private string ObtenerIcono() => Tipo switch
+    {
+        "success" => "bi-check-circle-fill",
+        "warning" => "bi-exclamation-triangle-fill",
+        "info" => "bi-info-circle-fill",
+        _ => "bi-exclamation-circle-fill"
+    };
+
+    private async Task CerrarAsync()
+    {
+        Mensaje = null;
+        if (OnCerrar.HasDelegate)
+            await OnCerrar.InvokeAsync();
+    }
+}

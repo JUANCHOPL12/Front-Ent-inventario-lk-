@@ -67,7 +67,7 @@ public class ApiCierreCajaService : ICierreCajaService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al registrar gasto: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         OnGastosChanged?.Invoke();
     }
@@ -96,7 +96,7 @@ public class ApiCierreCajaService : ICierreCajaService
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al consultar gastos: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
 
         var listaApi = JsonSerializer.Deserialize<List<GastoApiResponse>>(rawJson, _jsonOptions) ?? new();
 

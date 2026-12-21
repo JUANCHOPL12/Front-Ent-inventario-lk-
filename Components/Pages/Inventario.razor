@@ -49,18 +49,10 @@
     </div>
 
     <!-- NOTIFICACIÓN DE CONFIRMACIÓN / ERROR -->
-    @if (!string.IsNullOrEmpty(mensajeFeedback))
-    {
-        <div class="lk-toast @(esFeedbackError ? "toast-error" : "toast-success")">
-            <div class="lk-toast-content">
-                <i class="bi @(esFeedbackError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")"></i>
-                <span>@mensajeFeedback</span>
-            </div>
-            <button type="button" class="lk-toast-close" @onclick="() => mensajeFeedback = null">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-    }
+    <LkAlert Mensaje="@mensajeFeedback"
+             Titulo="@(esFeedbackError ? "Atención" : "Operación exitosa")"
+             Tipo="@(esFeedbackError ? "danger" : "success")"
+             OnCerrar="() => mensajeFeedback = null" />
 
     <!-- 2. BARRA DE FILTROS RÁPIDOS -->
     <div class="lk-filter-bar">
@@ -315,7 +307,6 @@
                 </tbody>
             </table>
         </div>
-
         <!-- PIE DE TABLA Y PAGINACIÓN -->
         <div class="lk-table-footer">
             <span class="lk-page-summary">
@@ -355,13 +346,11 @@
                     </button>
                 </div>
                 <div class="lk-modal-body">
-                    @if (!string.IsNullOrEmpty(errorModalTraslado))
-                    {
-                        <div class="lk-modal-alert">
-                            <i class="bi bi-exclamation-circle-fill"></i>
-                            <span>@errorModalTraslado</span>
-                        </div>
-                    }
+                    <LkAlert Mensaje="@errorModalTraslado"
+                             Titulo="No se pudo realizar el traslado"
+                             Tipo="danger"
+                             OnCerrar="() => errorModalTraslado = null" />
+
                     <div>
                         <label class="lk-field-label">Producto a trasladar</label>
                         <select class="lk-field-select" @bind="trasladoProductoId" @bind:after="ActualizarMaxTraslado">
@@ -435,13 +424,11 @@
                     </button>
                 </div>
                 <div class="lk-modal-body">
-                    @if (!string.IsNullOrEmpty(errorModalProducto))
-                    {
-                        <div class="lk-modal-alert">
-                            <i class="bi bi-exclamation-circle-fill"></i>
-                            <span>@errorModalProducto</span>
-                        </div>
-                    }
+                    <LkAlert Mensaje="@errorModalProducto"
+                             Titulo="No se pudo guardar el producto"
+                             Tipo="danger"
+                             OnCerrar="() => errorModalProducto = null" />
+
                     <div class="lk-prod-form-grid">
                         <div>
                             <label class="lk-field-label">Código / SKU (Generado por sistema)</label>
@@ -554,13 +541,11 @@
                     </button>
                 </div>
                 <div class="lk-modal-body">
-                    @if (!string.IsNullOrEmpty(errorModalCategoria))
-                    {
-                        <div class="lk-modal-alert">
-                            <i class="bi bi-exclamation-circle-fill"></i>
-                            <span>@errorModalCategoria</span>
-                        </div>
-                    }
+                    <LkAlert Mensaje="@errorModalCategoria"
+                             Titulo="No se pudo guardar la categoría"
+                             Tipo="danger"
+                             OnCerrar="() => errorModalCategoria = null" />
+
                     <div style="display:flex; gap:10px; align-items:flex-end; margin-bottom:14px;">
                         <div style="flex:1;">
                             <label class="lk-field-label">
@@ -649,13 +634,11 @@
                     </button>
                 </div>
                 <div class="lk-modal-body">
-                    @if (!string.IsNullOrEmpty(errorModalCompra))
-                    {
-                        <div class="lk-modal-alert">
-                            <i class="bi bi-exclamation-circle-fill"></i>
-                            <span>@errorModalCompra</span>
-                        </div>
-                    }
+                    <LkAlert Mensaje="@errorModalCompra"
+                             Titulo="No se pudo registrar la compra"
+                             Tipo="danger"
+                             OnCerrar="() => errorModalCompra = null" />
+
                     <div class="lk-prod-form-grid">
                         <div>
                             <label class="lk-field-label">Destino *</label>
@@ -702,7 +685,6 @@
                             <span>@(guardandoOperacion ? "Registrando..." : "Cargar Stock a Sede")</span>
                         </button>
                     </div>
-
                     <!-- Historial reciente de ingresos/compras -->
                     @if (historialCompras.Any())
                     {
@@ -918,6 +900,7 @@
             errorModalCategoria = "Escribe el nombre de la categoría.";
             return;
         }
+
         try
         {
             guardandoOperacion = true;
@@ -968,6 +951,7 @@
             mensajeFeedback = "Crea primero un producto activo antes de ingresar stock.";
             return;
         }
+
         var seleccionado = prod ?? activos.First();
         compraProductoId = seleccionado.Id;
         compraCantidad = 10;
@@ -979,6 +963,7 @@
             Proveedor = "Proveedor Principal"
         };
         mostrarModalCompra = true;
+
         try
         {
             historialCompras = await InventarioService.ObtenerComprasAsync();
@@ -1006,6 +991,7 @@
             errorModalCompra = "La cantidad debe ser mayor a cero.";
             return;
         }
+
         guardandoOperacion = true;
         try
         {
@@ -1018,6 +1004,7 @@
                     CostoUnitario = compraCostoUnitario
                 }
             };
+
             var resultado = await InventarioService.RegistrarCompraAsync(compraNueva);
             if (resultado.Exito)
             {
@@ -1070,9 +1057,9 @@
         errorModalTraslado = null;
         var activos = productos.Where(p => p.Activo).ToList();
         if (!activos.Any()) return;
+
         var seleccionado = prod ?? activos.First();
         trasladoProductoId = seleccionado.Id;
-
         if (seleccionado.StockBodega > 0)
         {
             trasladoOrigenId = 3;
@@ -1083,7 +1070,6 @@
             trasladoOrigenId = seleccionado.StockLocal1 >= seleccionado.StockLocal2 ? 1 : 2;
             trasladoDestinoId = trasladoOrigenId == 1 ? 2 : 1;
         }
-
         trasladoCantidad = 1;
         trasladoObservacion = "";
         mostrarModalTraslado = true;
@@ -1112,6 +1098,7 @@
             errorModalTraslado = "El origen y el destino no pueden ser el mismo.";
             return;
         }
+
         guardandoOperacion = true;
         try
         {
@@ -1123,6 +1110,7 @@
                 trasladoCantidad,
                 usuario,
                 trasladoObservacion);
+
             if (resultado.Exito)
             {
                 mostrarModalTraslado = false;
@@ -1195,6 +1183,7 @@
             errorModalProducto = "La imagen no debe superar los 2 MB.";
             return;
         }
+
         using var stream = file.OpenReadStream(2 * 1024 * 1024);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
@@ -1235,11 +1224,13 @@
             errorModalProducto = "Debes seleccionar un stock mínimo mayor a 0.";
             return;
         }
+
         var cat = categorias.FirstOrDefault(c => c.Id == productoEditando.CategoriaId);
         if (cat != null)
         {
             productoEditando.CategoriaNombre = cat.Nombre;
         }
+
         try
         {
             guardandoOperacion = true;
@@ -1257,6 +1248,7 @@
             {
                 await InventarioService.GuardarProductoAsync(productoEditando);
             }
+
             mostrarModalProducto = false;
             esFeedbackError = false;
             mensajeFeedback = esNuevo

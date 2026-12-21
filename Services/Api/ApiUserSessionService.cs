@@ -21,6 +21,7 @@ public class ApiUserSessionService : IUserSessionService
     public bool EsAdmin => UsuarioActual?.Rol == RolUsuario.Admin;
     public int? SedeFiltroId { get; private set; }
     public string? TokenJwt { get; private set; }
+    public string? UltimoErrorLogin { get; private set; }
 
     public string NombreVistaActual
     {
@@ -47,6 +48,8 @@ public class ApiUserSessionService : IUserSessionService
 
     public async Task<bool> LoginAsync(string username, string password)
     {
+        UltimoErrorLogin = null;
+
         try
         {
             var payload = new LoginRequestDto
@@ -59,17 +62,22 @@ public class ApiUserSessionService : IUserSessionService
             var rawBody = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
+            {
+                UltimoErrorLogin = ApiErrorHelper.LimpiarMensaje(rawBody);
                 return false;
+            }
 
             var data = JsonSerializer.Deserialize<LoginResponseDto>(rawBody, _jsonOptions);
             if (data is null || string.IsNullOrWhiteSpace(data.Token))
+            {
+                UltimoErrorLogin = "No se recibió un token de sesión válido del servidor.";
                 return false;
+            }
 
             TokenJwt = data.Token;
             _http.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", TokenJwt);
 
-            // Extraemos los Claims directamente del payload del JWT
             var claims = ExtraerClaimsDeJwt(TokenJwt);
 
             var idStr = BuscarClaim(claims, "nameid", ClaimTypes.NameIdentifier, "sub", "id");
@@ -80,7 +88,6 @@ public class ApiUserSessionService : IUserSessionService
             var sucursalIdStr = BuscarClaim(claims, "sucursalId", "SucursalId", "sedeId");
             int? sucursalId = int.TryParse(sucursalIdStr, out var sid) ? sid : null;
 
-            // Si el JWT trae el Id pero le falta sucursal o nombre completo, consultamos GET /api/Auth/{id}
             string? sucursalNombre = null;
             if (userId > 0)
             {
@@ -128,7 +135,8 @@ public class ApiUserSessionService : IUserSessionService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Login API Excepción] {ex.Message}");
+            UltimoErrorLogin = ApiErrorHelper.LimpiarMensaje(ex.Message);
+            Console.WriteLine($"[Login API Excepción] {UltimoErrorLogin}");
             return false;
         }
     }
@@ -145,6 +153,7 @@ public class ApiUserSessionService : IUserSessionService
     public void Logout()
     {
         TokenJwt = null;
+        UltimoErrorLogin = null;
         _http.DefaultRequestHeaders.Authorization = null;
         UsuarioActual = null;
         SedeFiltroId = null;
@@ -153,7 +162,6 @@ public class ApiUserSessionService : IUserSessionService
 
     private void NotifyStateChanged() => OnChange?.Invoke();
 
-    // Decodificador Base64Url nativo para leer el contenido del JWT sin librerías extra
     private static Dictionary<string, string> ExtraerClaimsDeJwt(string jwt)
     {
         var resultado = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

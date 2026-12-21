@@ -46,7 +46,7 @@ public class ApiInventarioService : IInventarioService
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al consultar categorías: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
 
         var lista = JsonSerializer.Deserialize<List<CategoriaApiDto>>(rawJson, _jsonOptions) ?? new();
 
@@ -69,7 +69,7 @@ public class ApiInventarioService : IInventarioService
 
         var body = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al guardar categoría: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         NotificarCambio();
     }
@@ -82,7 +82,7 @@ public class ApiInventarioService : IInventarioService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al cambiar estado de categoría: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         NotificarCambio();
     }
@@ -107,7 +107,7 @@ public class ApiInventarioService : IInventarioService
         var rawActivos = await respActivos.Content.ReadAsStringAsync();
 
         if (!respActivos.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)respActivos.StatusCode} al consultar productos: {rawActivos}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawActivos));
 
         var listaActivos = JsonSerializer.Deserialize<List<ProductoApiDto>>(rawActivos, _jsonOptions) ?? new();
         var resultado = listaActivos.Select(p => MapearProducto(p, categorias, true)).ToList();
@@ -221,7 +221,7 @@ public class ApiInventarioService : IInventarioService
 
         var body = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al guardar producto: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         NotificarCambio();
     }
@@ -234,7 +234,7 @@ public class ApiInventarioService : IInventarioService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al cambiar estado del producto: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         NotificarCambio();
     }
@@ -277,14 +277,14 @@ public class ApiInventarioService : IInventarioService
             var body = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-                return (false, $"Error {(int)response.StatusCode} al trasladar: {body}");
+                return (false, ApiErrorHelper.LimpiarMensaje(body));
 
             NotificarCambio();
             return (true, "Traslado registrado y stock actualizado correctamente.");
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            return (false, ApiErrorHelper.LimpiarMensaje(ex.Message));
         }
     }
 
@@ -295,7 +295,7 @@ public class ApiInventarioService : IInventarioService
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al consultar traslados: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
 
         var listaApi = JsonSerializer.Deserialize<List<TrasladoApiDto>>(rawJson, _jsonOptions) ?? new();
         var resultado = new List<TrasladoDto>();
@@ -374,7 +374,7 @@ public class ApiInventarioService : IInventarioService
             var body = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-                return (false, $"Error {(int)response.StatusCode} al registrar ingreso/compra: {body}");
+                return (false, ApiErrorHelper.LimpiarMensaje(body));
 
             NotificarCambio();
             string nombreLocal = compra.SucursalId switch
@@ -387,7 +387,7 @@ public class ApiInventarioService : IInventarioService
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            return (false, ApiErrorHelper.LimpiarMensaje(ex.Message));
         }
     }
 
@@ -399,7 +399,7 @@ public class ApiInventarioService : IInventarioService
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al consultar compras: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
 
         var lista = JsonSerializer.Deserialize<List<CompraApiDto>>(rawJson, _jsonOptions) ?? new();
 
@@ -426,14 +426,14 @@ public class ApiInventarioService : IInventarioService
             var body = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-                return (false, $"Error {(int)response.StatusCode} al anular compra: {body}");
+                return (false, ApiErrorHelper.LimpiarMensaje(body));
 
             NotificarCambio();
             return (true, "Ingreso anulado y stock revertido correctamente.");
         }
         catch (Exception ex)
         {
-            return (false, ex.Message);
+            return (false, ApiErrorHelper.LimpiarMensaje(ex.Message));
         }
     }
 

@@ -75,7 +75,7 @@ public class ApiVentasService : IVentasService
             var body = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-                return (false, $"Error {(int)response.StatusCode} al registrar venta: {body}", null);
+                return (false, ApiErrorHelper.LimpiarMensaje(body), null);
 
             nuevaVenta.Fecha = DateTime.Now;
             nuevaVenta.SedeId = sucursalId;
@@ -105,7 +105,7 @@ public class ApiVentasService : IVentasService
         }
         catch (Exception ex)
         {
-            return (false, ex.Message, null);
+            return (false, ApiErrorHelper.LimpiarMensaje(ex.Message), null);
         }
     }
 
@@ -118,7 +118,7 @@ public class ApiVentasService : IVentasService
         var rawJson = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} al consultar ventas: {rawJson}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(rawJson));
 
         var listaApi = JsonSerializer.Deserialize<List<VentaApiResponse>>(rawJson, _jsonOptions) ?? new();
 

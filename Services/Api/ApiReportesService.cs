@@ -49,7 +49,7 @@ public class ApiReportesService : IReportesService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} en cierre diario: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         var dto = JsonSerializer.Deserialize<CierreDiarioReporteDto>(body, _jsonOptions);
         if (dto != null && dto.FechaConsultada != default)
@@ -87,7 +87,7 @@ public class ApiReportesService : IReportesService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} en alertas: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         return body;
     }
@@ -118,7 +118,7 @@ public class ApiReportesService : IReportesService
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new Exception($"Error {(int)response.StatusCode} en balance general: {body}");
+            throw new Exception(ApiErrorHelper.LimpiarMensaje(body));
 
         return body;
     }
